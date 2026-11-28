@@ -1,0 +1,73 @@
+name: Auto Tag & Release
+
+on:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Extract version
+        id: version
+        run: |
+          VERSION=$(python - << 'EOF'
+          import re
+          from pathlib import Path
+          text = Path("load.py").read_text(encoding="utf-8")
+          match = re.search(r'^__version__ = "([^"]+)"', text, re.M)
+          if not match:
+              raise SystemExit("load.py has no __version__")
+          print(match.group(1))
+          EOF
+          )
+          echo "version=$VERSION" >> $GITHUB_OUTPUT
+          echo "tag=v$VERSION" >> $GITHUB_OUTPUT
+
+      - name: Check if tag exists
+        id: check
+        run: |
+          if git rev-parse "v${{ steps.version.outputs.version }}" >/dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Create Git tag
+        if: steps.check.outputs.exists == 'false'
+        run: |
+          git tag "v${{ steps.version.outputs.version }}"
+          git push origin "v${{ steps.version.outputs.version }}"
+
+      - name: Read README.md
+        if: steps.check.outputs.exists == 'false'
+        run: |
+          echo "body<<EOF" >> $GITHUB_ENV
+          cat README.md >> $GITHUB_ENV
+          echo "EOF" >> $GITHUB_ENV
+
+      - name: Build release zip
+        if: steps.check.outputs.exists == 'false'
+        run: |
+          git archive --format=zip --prefix=salty/ -o "Salty-${{ steps.version.outputs.version }}.zip" HEAD -- . ':(exclude).github' ':(exclude)tests'
+          cp "Salty-${{ steps.version.outputs.version }}.zip" Salty.zip
+
+      - name: Create GitHub Release
+        if: steps.check.outputs.exists == 'false'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.version.outputs.version }}
+          name: ${{ steps.version.outputs.version }}
+          body: ${{ env.body }}
+          files: |
+            Salty-${{ steps.version.outputs.version }}.zip
+            Salty.zip

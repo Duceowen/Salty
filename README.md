@@ -1,91 +1,49 @@
-<img width="1069" height="1059" alt="Screenshot 2026-10-19 220425" src="https://github.com/user-attachments/assets/6302ea76-f1d2-4bfb-89ba-3d4e42f2ac1d" />
 # Salty
 
-A port of the **Communicator** plugin from [Elite Observatory Core](https://github.com/Xjph/ObservatoryCore)
-to [EDMarketConnector](https://github.com/EDCD/EDMarketConnector).
+**[Download the latest release](https://github.com/Duceowen/Salty/releases/latest/download/Salty.zip)**
 
-It records every in-game chat message (both sent and received), shows them in
-the EDMC main window (with an optional larger pop-out window), lets you filter
-by channel, and can raise on-screen notifications for incoming messages through
-the [Modern Overlay](https://github.com/EDCD/EDMC-Plugin-Registry) plugin.
+A port of the **Communicator** plugin from [Elite Observatory Core](https://github.com/Xjph/ObservatoryCore) to [EDMarketConnector](https://github.com/EDCD/EDMarketConnector). It records in-game chat, shows it in the EDMC window or a larger pop-out, and can raise Modern Overlay notifications.
 
-## Download
+[All releases](https://github.com/Duceowen/Salty/releases)
 
-**[Download Salty 1.2.2](https://github.com/Duceowen/Salty/releases/download/v1.2.2/Salty-1.2.2.zip)** (zip) - [all releases](https://github.com/Duceowen/Salty/releases)
+<img width="1069" height="1059" alt="Salty chat pop-out" src="https://github.com/user-attachments/assets/6302ea76-f1d2-4bfb-89ba-3d4e42f2ac1d" />
 
-1. Download the zip and unzip it
-2. Copy the `salty` folder into your EDMC `plugins` directory (see [Install](#install) for paths)
-3. Restart EDMC
-
-## Features
-
-- **Chat log** of all sent and received messages with optional timestamp and
-  channel-origin label.
-- **Channel filters** for Local, System, Private, Wing, Squadron, Officer and NPC, plus
-  **timestamp** and **origin** toggles. These live on the plugin's **Settings tab**
-  and in the **pop-out window**, so the compact main-window widget stays clean.
-  **Hide Boxes** in Salty Settings removes that row from the pop-out.
-- **On-screen notifications** for incoming messages, per channel, delivered via Modern Overlay.
-- **Pop-out window** for a larger, resizable chat view with the full chat log and
-  its own filter toggles. The main window shows the last 30 messages. Scroll
-  that log to the top and, when older messages exist, it tells you to click the
-  box for the rest.
-- **Click controls on the main chat box**: single click opens the pop-out, double
-  click opens **Settings**, right click shows both as menu items. A one-time hint
-  inside the chat box explains this for the first 6 seconds. Hovering the chat
-  box shows the same short tip. The chat box uses the normal arrow cursor and has
-  no border.
-- **Private messages** keep the **[Private]** origin tag and show direction.
-  Incoming lines read `[Private] Name > Me:`. Outgoing lines read
-  `[Private] Me > Name:`. Other channels are unchanged. The local commander is
-  always **Me**.
-- **Channel colors** for Local, System, Private, Wing, Squadron and Officer.
-  The same colours are used for Modern Overlay notifications. Overlay text wraps
-  at about 36 characters, on word boundaries.
-- **Chat logging** (on by default) appends every message to a log file next to
-  EDMC's own logs, and the saved history is loaded back in on startup.
-- **Pause Chat** toggle (in the pop-out window) so the log stops auto-scrolling
-  while you read back.
-- **Hide from mouse** (Windows): the pop-out can pass clicks through to the
-  game while your commander is on foot, with an Auto / Hidden / Shown override
-  in the right-click menu.
-- Settings persisted in EDMC's own config, a dedicated tab in EDMC's Settings dialog,
-  and the themed settings window.
-
-## Channel mapping
-
-Elite Dangerous uses several channel tokens; these are normalised as follows:
-
-| In-game token            | Salty channel        |
-|--------------------------|----------------------|
-| `local`                  | Local                |
-| `starsystem`, `system`   | System               |
-| `wing`                   | Wing                 |
-| `squadron`               | Squadron             |
-| `squadleaders`           | Officer              |
-| `npc`                    | NPC                  |
-| everything else          | Private              |
-
-`player`, `friend`, `voicechat` and direct messages all fall into **Private**.
-
-A received private message is shown as `[Private] <commander> > Me:`.
-A sent private message is shown as `[Private] Me > <commander>:`.
-The log file stores both ends on every private row (`from`, `to`, and `in` or `out`).
-Messages you send on any channel are attributed to **Me**, not your commander name.
-
-## Install
+## Install or update
 
 1. Close EDMC.
-2. Copy the `salty` folder into your EDMC `plugins` directory:
+2. Download the zip above.
+3. Unzip it and copy the `salty` folder into your EDMC plugins directory:
    - Windows: `%LOCALAPPDATA%\EDMarketConnector\plugins`
    - Mac: `~/Library/Application Support/EDMarketConnector/plugins`
    - Linux: `$XDG_DATA_HOME/EDMarketConnector/plugins` (or `~/.local/share/EDMarketConnector/plugins`)
-3. Restart EDMC. A "Salty" widget appears in the main window and a
-   "Salty" tab appears in **File > Settings**.
+4. If you already have the plugin, copy the new files **over** the existing folder.
+5. Settings live in EDMC's own config, not in the zip. **Do not delete** your chat log files (they sit next to EDMC's logs). There is no `seen_commanders.json` or `sounds\` folder to overwrite.
+6. Start EDMC. A Salty widget appears in the main window, and a Salty tab appears in **File > Settings**.
 
-> On-screen notifications require the **Modern Overlay** plugin to be installed
-> and running. Without it, the chat log still works normally and notifications
-> are silently skipped.
+On-screen notifications need the **Modern Overlay** plugin. Without it, the chat log still works and notifications are skipped.
+
+## Features
+
+- Chat log of sent and received messages, with optional timestamp and channel origin
+- Channel filters: Local, System, Private, Wing, Squadron, Officer, and NPC
+- Pop-out window for the full log, with stay-on-top and opacity
+- **Hide during DSS/FSS** (on by default): the pop-out hides while you use the surface scanner or FSS, then returns to the same place without taking focus. Turn it off in Settings if you want the chat to stay up
+- Hide from mouse (Windows): click-through while on foot, with Auto / Hidden / Shown
+- Modern Overlay notifications, per channel, with the same channel colours
+- Chat logging (on by default) and Pause Chat in the pop-out
+
+## Changelog
+
+### 1.2.6
+
+- Hide the chat pop-out during DSS (GuiFocus 9) and FSS (GuiFocus 10). Restores the previous position and stay-on-top state without taking focus. Settings checkbox, on by default
+- Added an Auto Tag & Release workflow and a stable `Salty.zip` download link
+
+### 1.2.5
+
+- Shutdown and window-close fixes so EDMC can exit while Salty windows are open
+
+Older notes are on the [Releases](https://github.com/Duceowen/Salty/releases) page.
 
 ## Usage
 
