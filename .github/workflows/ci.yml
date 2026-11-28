@@ -68,3 +68,4 @@ jobs:
         run: |
           xvfb-run -a /usr/bin/python3 tests/test_runtime.py
           xvfb-run -a /usr/bin/python3 tests/test_shutdown.py
+          xvfb-run -a /usr/bin/python3 tests/test_scanner_hide.py

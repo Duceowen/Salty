@@ -34,7 +34,7 @@ from typing import Any
 
 import myNotebook as nb
 from config import appname, config
-from status_flags import on_foot_from_status
+from status_flags import is_scanner_focus, on_foot_from_status
 
 try:
     from theme import theme
@@ -123,6 +123,7 @@ OVERLAY_SIZES = ("normal", "large", "huge")
 DEFAULT_TIMESTAMPS = True
 DEFAULT_ORIGINS = True
 DEFAULT_STAY_ON_TOP = False
+DEFAULT_HIDE_DURING_DSS_FSS = True
 
 # Channels the player can recolour. NPC keeps its built-in colour.
 COLOR_CHANNELS = ("local", "system", "private", "wing", "squadron", "squadleaders")
@@ -251,6 +252,10 @@ _session_old_procs: dict[int, int] = {}
 _hide_manual = "auto"
 _hide_on_foot = False
 _hide_on_foot_seeded = False
+_in_scanner = False
+_scanner_hidden = False
+_scanner_geometry = None
+_scanner_restoring = False
 
 _prefs_vars: dict[str, Any] = {}
 
@@ -346,6 +351,10 @@ def _stay_on_top_key() -> str:
 
 def _hide_on_foot_key() -> str:
     return f"{CONFIG_PREFIX}_hide_from_mouse_on_foot"
+
+
+def _hide_during_dss_fss_key() -> str:
+    return f"{CONFIG_PREFIX}_hide_during_dss_fss"
 
 
 def _hide_boxes_key() -> str:
@@ -2366,6 +2375,39 @@ def _set_always_on_top(window: tk.Widget, enabled: bool, lift: bool = True) -> N
         pass
 
 
+def _show_without_activate(window: tk.Widget) -> None:
+    """Map a withdrawn window without taking the game's keyboard focus."""
+    foreground = None
+    if sys.platform == "win32":
+        try:
+            import ctypes
+
+            foreground = ctypes.windll.user32.GetForegroundWindow()
+        except Exception:
+            foreground = None
+    try:
+        window.deiconify()
+    except Exception:
+        return
+    try:
+        window.update_idletasks()
+    except Exception:
+        pass
+    if not foreground:
+        return
+    try:
+        import ctypes
+
+        user32 = ctypes.windll.user32
+        hwnd = int(window.winfo_id())
+        root = user32.GetAncestor(hwnd, 2) or hwnd
+        current = user32.GetForegroundWindow()
+        if current in (root, hwnd) and foreground not in (root, hwnd):
+            user32.SetForegroundWindow(foreground)
+    except Exception:
+        pass
+
+
 def _cancel_stay_on_top_job(window: tk.Widget | None) -> None:
     if window is None:
         return
@@ -2428,7 +2470,8 @@ def _apply_stay_on_top(window: tk.Toplevel | None) -> None:
     except Exception:
         return
     enabled = _stay_on_top_enabled()
-    _set_always_on_top(window, enabled)
+    lift = not _scanner_restoring
+    _set_always_on_top(window, enabled, lift=lift)
     _schedule_stay_on_top(window, enabled)
 
 
@@ -2619,6 +2662,7 @@ def _set_on_foot(value: bool) -> None:
     _refresh_clickthrough()
 
 
+
 def dashboard_entry(cmdr: str, is_beta: bool, entry: dict[str, Any]) -> None:
     """Refine on-foot from Status.json (taxi/shuttle and multicrew)."""
     if not isinstance(entry, dict):
@@ -2626,6 +2670,118 @@ def dashboard_entry(cmdr: str, is_beta: bool, entry: dict[str, Any]) -> None:
     value = on_foot_from_status(entry.get("Flags"), entry.get("Flags2"))
     if value is not None:
         _set_on_foot(value)
+    _set_scanner_focus(entry)
+
+
+def _hide_during_dss_fss_enabled() -> bool:
+    return bool(_cfg_bool(_hide_during_dss_fss_key(), DEFAULT_HIDE_DURING_DSS_FSS))
+
+
+def _set_scanner_focus(entry: dict[str, Any]) -> None:
+    """Hide or restore the pop-out when Status.json GuiFocus is DSS/FSS."""
+    global _in_scanner
+    if not isinstance(entry, dict):
+        return
+    in_scanner = is_scanner_focus(entry.get("GuiFocus"))
+    if in_scanner == _in_scanner:
+        if in_scanner:
+            _hide_popout_for_scanner()
+        return
+    _in_scanner = in_scanner
+    _apply_scanner_visibility()
+
+
+def _apply_scanner_visibility() -> None:
+    if _in_scanner and _hide_during_dss_fss_enabled():
+        _hide_popout_for_scanner()
+    else:
+        _restore_popout_from_scanner()
+
+
+def _hide_popout_for_scanner() -> None:
+    global _scanner_hidden, _scanner_geometry
+    if _scanner_hidden:
+        return
+    window = _popout
+    if window is None:
+        return
+    try:
+        if not window.winfo_exists() or not window.winfo_viewable():
+            return
+    except Exception:
+        return
+    try:
+        _scanner_geometry = (
+            max(100, int(window.winfo_width())),
+            max(100, int(window.winfo_height())),
+            int(window.winfo_x()),
+            int(window.winfo_y()),
+        )
+    except Exception:
+        _scanner_geometry = None
+    geom = _scanner_geometry
+    if geom:
+        width, height, x, y = geom
+        try:
+            config.set(f"{CONFIG_PREFIX}_popout_x", x)
+            config.set(f"{CONFIG_PREFIX}_popout_y", y)
+            config.set(f"{CONFIG_PREFIX}_popout_width", width)
+            config.set(f"{CONFIG_PREFIX}_popout_height", height)
+        except Exception:
+            pass
+    try:
+        window.withdraw()
+        _scanner_hidden = True
+    except Exception:
+        _scanner_hidden = False
+
+
+def _restore_popout_from_scanner() -> None:
+    global _scanner_hidden, _scanner_geometry, _scanner_restoring
+    if not _scanner_hidden:
+        return
+    window = _popout
+    geom = _scanner_geometry
+    if window is None:
+        _scanner_hidden = False
+        _scanner_geometry = None
+        return
+    try:
+        if not window.winfo_exists():
+            _scanner_hidden = False
+            _scanner_geometry = None
+            return
+    except Exception:
+        _scanner_hidden = False
+        _scanner_geometry = None
+        return
+    _scanner_restoring = True
+    try:
+        if geom:
+            width, height, x, y = geom
+            window.geometry(f"{width}x{height}+{x}+{y}")
+        _show_without_activate(window)
+        _apply_stay_on_top(window)
+        _apply_popout_opacity(_popout_opacity())
+        _refresh_clickthrough()
+    except Exception:
+        logger.exception("Could not restore the Salty pop-out after DSS/FSS")
+        try:
+            window.deiconify()
+        except Exception:
+            pass
+    finally:
+        _scanner_hidden = False
+        _scanner_geometry = None
+
+        def _clear() -> None:
+            global _scanner_restoring
+            _scanner_restoring = False
+
+        try:
+            _after(window, 200, _clear)
+        except Exception:
+            _scanner_restoring = False
 
 
 def _game_running() -> bool:
@@ -3268,6 +3424,43 @@ def _open_settings() -> None:
         anchor="w",
     ).pack(anchor="w", pady=(0, 8))
 
+    hide_scan_var = tk.BooleanVar(
+        value=_cfg_bool(_hide_during_dss_fss_key(), DEFAULT_HIDE_DURING_DSS_FSS)
+    )
+
+    def _toggle_hide_scanner() -> None:
+        try:
+            config.set(_hide_during_dss_fss_key(), bool(hide_scan_var.get()))
+        except Exception:
+            logger.exception("Failed to persist the hide-during-DSS/FSS setting")
+        _apply_scanner_visibility()
+
+    tk.Checkbutton(
+        body,
+        text="Hide during DSS/FSS",
+        variable=hide_scan_var,
+        command=_toggle_hide_scanner,
+        background=bg,
+        foreground=fg,
+        activebackground=bg,
+        activeforeground=fg,
+        selectcolor=bg,
+        highlightthickness=0,
+        bd=0,
+        font=_ui_font(0),
+        anchor="w",
+    ).pack(anchor="w", pady=(0, 8))
+    tk.Label(
+        body,
+        text="Hides the chat pop-out while you use the surface scanner or FSS, then puts it back where it was.",
+        background=bg,
+        foreground=fg,
+        font=_ui_font(0),
+        justify="left",
+        wraplength=420,
+        anchor="w",
+    ).pack(anchor="w", pady=(0, 8))
+
     hide_var = tk.BooleanVar(value=_cfg_bool(_hide_on_foot_key(), False))
 
     def _toggle_hide_on_foot() -> None:
@@ -3446,6 +3639,7 @@ def _open_popout() -> None:
                 _present(_popout, previous_focus)
                 _apply_stay_on_top(_popout)
                 _refresh_clickthrough()
+                _apply_scanner_visibility()
                 return
         except Exception:
             pass
@@ -3592,7 +3786,7 @@ def _open_popout() -> None:
     _tag_text(text)
 
     def _on_close() -> None:
-        global _popout, _popout_toggles, _popout_chat
+        global _popout, _popout_toggles, _popout_chat, _scanner_hidden, _scanner_geometry
         window = _popout
         _cancel_stay_on_top_job(window)
         _unregister_view(text)
@@ -3601,12 +3795,21 @@ def _open_popout() -> None:
         # geometry keys; the chat log is not opened.
         try:
             if window is not None and window.winfo_exists():
-                config.set(f"{CONFIG_PREFIX}_popout_x", window.winfo_x())
-                config.set(f"{CONFIG_PREFIX}_popout_y", window.winfo_y())
-                config.set(f"{CONFIG_PREFIX}_popout_width", window.winfo_width())
-                config.set(f"{CONFIG_PREFIX}_popout_height", window.winfo_height())
+                if _scanner_hidden and _scanner_geometry:
+                    width, height, x, y = _scanner_geometry
+                    config.set(f"{CONFIG_PREFIX}_popout_x", x)
+                    config.set(f"{CONFIG_PREFIX}_popout_y", y)
+                    config.set(f"{CONFIG_PREFIX}_popout_width", width)
+                    config.set(f"{CONFIG_PREFIX}_popout_height", height)
+                elif not _scanner_hidden:
+                    config.set(f"{CONFIG_PREFIX}_popout_x", window.winfo_x())
+                    config.set(f"{CONFIG_PREFIX}_popout_y", window.winfo_y())
+                    config.set(f"{CONFIG_PREFIX}_popout_width", window.winfo_width())
+                    config.set(f"{CONFIG_PREFIX}_popout_height", window.winfo_height())
         except Exception:
             pass
+        _scanner_hidden = False
+        _scanner_geometry = None
         try:
             if window is not None:
                 _ct_forget(window.winfo_id())
@@ -3644,7 +3847,7 @@ def _open_popout() -> None:
     def _save_popout_geometry():
         nonlocal _popout_geom_after_id
         try:
-            if _popout is None or not _popout.winfo_exists():
+            if _popout is None or not _popout.winfo_exists() or _scanner_hidden:
                 return
             config.set(f"{CONFIG_PREFIX}_popout_x", _popout.winfo_x())
             config.set(f"{CONFIG_PREFIX}_popout_y", _popout.winfo_y())
@@ -3700,6 +3903,7 @@ def _open_popout() -> None:
     except Exception:
         pass
     _restore_focus(previous_focus, _popout)
+    _apply_scanner_visibility()
 
 
 def plugin_app(parent: tk.Frame) -> tk.Frame:
