@@ -58,7 +58,7 @@ jobs:
       - name: Build release zip
         if: steps.check.outputs.exists == 'false'
         run: |
-          git archive --format=zip --prefix=salty/ -o "Salty-${{ steps.version.outputs.version }}.zip" HEAD -- . ':(exclude).github' ':(exclude)tests'
+          git archive --format=zip --prefix=salty/ -o "Salty-${{ steps.version.outputs.version }}.zip" HEAD -- . ':(exclude).github' ':(exclude)tests' ':(exclude)docs'
           cp "Salty-${{ steps.version.outputs.version }}.zip" Salty.zip
 
       - name: Create GitHub Release

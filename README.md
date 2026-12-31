@@ -2,170 +2,47 @@
 
 **[Download the latest release](https://github.com/Duceowen/Salty/releases/latest/download/Salty.zip)**
 
-A port of the **Communicator** plugin from [Elite Observatory Core](https://github.com/Xjph/ObservatoryCore) to [EDMarketConnector](https://github.com/EDCD/EDMarketConnector). It records in-game chat, shows it in the EDMC window or a larger pop-out, and can raise Modern Overlay notifications.
+Your Elite Dangerous chat, inside EDMC or in its own window. A plugin for [EDMC](https://github.com/EDCD/EDMarketConnector).
 
-[All releases](https://github.com/Duceowen/Salty/releases)
+![Salty chat window](https://raw.githubusercontent.com/Duceowen/Salty/main/docs/popout.png)
 
-<img width="1069" height="1059" alt="Salty chat pop-out" src="https://github.com/user-attachments/assets/6302ea76-f1d2-4bfb-89ba-3d4e42f2ac1d" />
+*Made-up commanders.*
 
-## Install or update
+## Install
 
-1. Close EDMC.
-2. Download the zip above.
-3. Unzip it and copy the `salty` folder into your EDMC plugins directory:
-   - Windows: `%LOCALAPPDATA%\EDMarketConnector\plugins`
-   - Mac: `~/Library/Application Support/EDMarketConnector/plugins`
-   - Linux: `$XDG_DATA_HOME/EDMarketConnector/plugins` (or `~/.local/share/EDMarketConnector/plugins`)
-4. If you already have the plugin, copy the new files **over** the existing folder.
-5. Settings live in EDMC's own config, not in the zip. **Do not delete** your chat log files (they sit next to EDMC's logs). There is no `seen_commanders.json` or `sounds\` folder to overwrite.
-6. Start EDMC. A Salty widget appears in the main window, and a Salty tab appears in **File > Settings**.
+1. **[Download the zip](https://github.com/Duceowen/Salty/releases/latest/download/Salty.zip)** and open it.
+2. In EDMC, go to **File > Settings > Plugins** and click **Open** to see your plugins folder.
+3. Drag the `salty` folder from the zip into it. Updating? Do the same and let it replace the files.
+4. Restart EDMC.
 
-On-screen notifications need the **Modern Overlay** plugin. Without it, the chat log still works and notifications are skipped.
+Want everything at once? Get the **[EDMC Megapack](https://github.com/Duceowen/EDMC-Megapack)**: this plugin and four more in one download.
 
-## Features
+## What you get
 
-- Chat log of sent and received messages, with optional timestamp and channel origin
-- Channel filters: Local, System, Private, Wing, Squadron, Officer, and NPC
-- Pop-out window for the full log, with stay-on-top and opacity
-- **Hide during DSS/FSS** (on by default): the pop-out hides while you use the surface scanner or FSS, then returns to the same place without taking focus. Turn it off in Settings if you want the chat to stay up
-- Hide from mouse (Windows): click-through while on foot, with Auto / Hidden / Shown
-- Modern Overlay notifications, per channel, with the same channel colours
-- Chat logging (on by default) and Pause Chat in the pop-out
-- Choose how many lines the chat box in the EDMC window may grow to, from 2 to 30
+- **Every message, sent and received**, in the EDMC window or a bigger pop-out
+- **Pick your channels** and their colors: Local, System, Private, Wing, Squadron, Officer, NPC
+- **A chat log** saved on your computer, so nothing is lost when you restart
+- **Stays out of the way**: hides while you scan (DSS/FSS), and can let mouse clicks through on foot (Windows)
+- **On-screen messages** if you have [Modern Overlay](https://github.com/SweetJonnySauce/EDMCModernOverlay)
 
-## Changelog
+## Using it
 
-### 1.3.0
+- **Click the chat** to open the pop-out. The sliders button opens the settings.
+- **Want more lines in the EDMC window?** Settings > **Grows to this many lines**, from 2 to 30.
+- **Right-click the pop-out** to stop it catching the mouse.
+- **Clear** only empties the window. **Clear Chat logs** in the settings deletes the saved file.
 
-- **New look** for the EDMC window, the pop-out and the settings window. It follows your EDMC theme
-- **New setting: how many lines the chat box grows to**, from 2 to 30 (default 4). It is in Salty's settings window and in **File > Settings > Salty**
-- Buttons in the EDMC window for the pop-out and the settings
-- Easier to read: names are bold in their channel's colour, the time is small, and long messages are indented
-- No more empty line under the newest message, and the box shrinks to one line while the pop-out is open
+<details>
+<summary><b>Settings window</b></summary>
 
-### 1.2.6
+![Salty settings](https://raw.githubusercontent.com/Duceowen/Salty/main/docs/settings.png)
 
-- Hide the chat pop-out during DSS (GuiFocus 9) and FSS (GuiFocus 10). Restores the previous position and stay-on-top state without taking focus. Settings checkbox, on by default
-- Added an Auto Tag & Release workflow and a stable `Salty.zip` download link
+On-screen message position (X, Y) is on Modern Overlay's 1280 x 960 canvas, not screen pixels.
 
-### 1.2.5
+</details>
 
-- Shutdown and window-close fixes so EDMC can exit while Salty windows are open
-
-Older notes are on the [Releases](https://github.com/Duceowen/Salty/releases) page.
-
-## Usage
-
-- **Main window** – the compact log lists the last 30 messages. Older messages
-  stay in the chat log file and in the pop-out window. The scrollbar thumb is a
-  full indicator, including when the log is sitting on the newest line. Scroll
-  to the top and, when there is more history, the box says *"Click the box to
-  expand for more history."* Clicking it opens the pop-out. The box is only as
-  tall as the lines it is showing, so an almost empty log does not leave a blank
-  lower gap. It grows as messages arrive, up to the number of lines you choose in
-  Settings (four by default), and scrolls past that. The two buttons beside the
-  title open the pop-out and the settings, and the chat box itself is a launcher:
-
-  | Action | Result |
-  |--------|--------|
-  | Single click | opens the pop-out window |
-  | Double click | opens the **Settings** window |
-  | Right click | menu with **Pop out window** and **Settings** |
-
-  A hint reading *"Single Click to pop window out Double Click for Options."* is
-  shown **inside the chat box** for the first **6 seconds**. Clicking the chat box
-  before those 6 seconds are up removes the hint and opens the pop-out. The same
-  sentence is shown as a small tip once the pointer has rested on the chat box for
-  a second, and the tip hides itself again after six seconds. The
-  saved chat log is loaded and displayed once that hint disappears. Live messages
-  that arrive during those 6 seconds are displayed straight away. The countdown
-  only starts when the chat box is actually on screen, so the hint is never missed
-  while EDMC is showing a different tab.
-
-  While the pop-out is open, the main widget is replaced by a single line reading
-  **"Chat Pop-out Active"** – the pop-out owns the full chat log. Closing the
-  pop-out brings the live log back.
-
-- **Settings** – opens the themed Salty settings window (channel filters,
-  timestamp toggle, channel colours, chat logging and all overlay options).
-  Changes apply immediately. The window is resizable; it opens sized and
-  centred over EDMC, with a minimum size that keeps every control visible.
-  **Hide Boxes** removes the Show Messages checkboxes from the pop-out. The button
-  then reads **Show Boxes**. The choice is saved, and the checkboxes in Settings
-  stay available. **Clear Chat logs** asks for confirmation, then deletes
-  `SaltyChat.log` and the messages currently shown. **Open Log Folder** opens the
-  folder that contains that file so you can copy a backup.
-- **Window** (pop-out) – opens a larger copy of the full chat log, with its own
-  channel + timestamp toggles along the bottom unless **Hide Boxes** is on.
-  Close it any time; the main-window log keeps running.
-- **Options** (pop-out) – opens the same Settings window.
-- **Clear** (pop-out) – asks for confirmation, then empties the chat window.
-  The saved log file is left in place; use **Clear Chat logs** to delete it.
-- **Pause Chat** (pop-out) – when ticked, the view stops jumping to the newest
-  message.
-
-## Chat logging
-
-**Chat logging** is enabled by default. Every message is appended to
-`SaltyChat.log` in EDMC's own `logs` folder, and the saved history is read back
-into the plugin (up to the last 1000 messages) once the in-box click hint has been
-shown. Turn it off from the **Settings** window or the Salty tab in
-**File > Settings**.
-
-## Settings (File > Settings > Salty)
-
-- **Show messages in** – per-channel show/hide toggles (applied to the whole log
-  immediately and saved). The same toggles appear in the pop-out window and in the
-  themed settings window. **Hide Boxes**, in the themed settings window, hides
-  that pop-out row. Click it again (**Show Boxes**) to bring the row back.
-- **Grows to this many lines** – how tall the chat box in the EDMC window may get,
-  from 2 to 30 lines. Four by default.
-- **Show timestamps** – start each message with its time (`HH:MM:SS`).
-- **Show which channel a message is from** – show/hide the channel label (e.g. LOCAL,
-  SYSTEM). With it off, lines read `time Sender: message`.
-- **Chat logging** – append every message to `SaltyChat.log` in EDMC's logs folder
-  and reload it on startup. On by default.
-- **Show incoming messages on screen** – master switch for Modern Overlay notifications.
-- **Hide the pop-out from mouse when on foot** – Windows only, off by default.
-  While on, the pop-out passes mouse clicks through to whatever is underneath
-  whenever your commander is on foot; the title bar then reads
-  **Salty (hidden from mouse)**. The right-click menu item
-  **Hide from mouse: Detect / Hidden / Off** overrides this for the session,
-  and toggling this checkbox returns control to Auto.
-- **Notify me on messages in** – per-channel notification toggles (NPC is off by default).
-- **Overlay position X / Y** – where the newest notification is drawn. These are
-  coordinates on Modern Overlay's fixed **1280x960 canvas**, not screen pixels.
-  Each new notification appears at the top and older ones are pushed down, so a
-  burst of messages stacks into a readable column instead of overlapping. Up to 8
-  are shown at once. Notifications are drawn **top-left anchored** at X / Y, so the
-  text grows to the right and never runs off the left edge. The default anchor is
-  the **left side, 30% of the way down the visible canvas**. X / Y are stored and
-  displayed exactly as you enter them; at draw time the column is nudged back into
-  the region Modern Overlay actually shows (its default "fill" scale mode hides
-  the overflow on wider-than-4:3 displays), shifting up only if it would otherwise
-  run off the edge. So a message always stays on screen even if an out-of-range
-  value is entered, and a single message stays exactly where you placed it. You can
-  also reposition the overlay from Modern Overlay's own UI.
-- **Display duration** – how many seconds each notification stays on screen.
-- **Text size** – `normal`, `large` or `huge`.
-
-## Notes
-
-- On-screen notifications are drawn by Modern Overlay, which positions its overlay
-  window by following the Elite Dangerous game window. The plugin only chooses the
-  X / Y inside that window; which monitor is used is decided by Modern Overlay (and
-  follows the game once it is running).
-- Messages are held in memory (last 1000) and, when **Chat logging** is on (the
-  default), appended to `SaltyChat.log` in EDMC's `logs` folder.
-- The plugin follows EDMC's plugin API and performs all UI work on the main thread.
-- **Stay on top on Linux:** Salty keeps reapplying the window manager's above
-  flag while the pop-out is open. A focused fullscreen or borderless-fullscreen
-  game still uses the window manager's fullscreen layer, so it can cover the
-  pop-out. On KDE Plasma 6, add a window rule for the Salty pop-out and set
-  **Layer** to **Overlay**. On other desktops, use windowed mode or Modern
-  Overlay notifications.
-
-## Troubleshooting
+<details>
+<summary><b>Troubleshooting</b></summary>
 
 - **Notifications appear on more than one monitor.** This means more than one
   Modern Overlay client is running at once, each drawing the same notification on
@@ -185,180 +62,24 @@ shown. Turn it off from the **Settings** window or the Salty tab in
 - **Notifications do not appear at all.** Make sure the Modern Overlay plugin is
   installed and running, and that "Show incoming messages on screen" is enabled in
   the Salty settings tab.
-
-## Changelog
-
-<details>
-<summary><b>Changelog</b> (click to expand)</summary>
-
-### 1.2.5
-
-- **Hide from mouse fix:** Status.json now clears a stale on-foot state when
-  you board a shuttle/taxi or join another ship as crew. FSS and normal ship
-  mode stay interactive; the new check is shared with Beep Beep.
-
-### 1.2.4
-
-- **Chat logging off the UI thread.** New lines for `SaltyChat.log` are
-  queued and appended by a background writer, so a busy channel no longer
-  opens the file on EDMC's window thread for every message. The log format
-  is unchanged.
-- **Nothing is lost on the way out.** EDMC's plugin stop and Python's exit
-  both flush the queue, and Clear Chat flushes it before deleting the file so
-  queued lines cannot bring the file back.
-
-### 1.2.3
-
-- **EDMC closes with the pop-out open.** Salty's pop-out, settings and
-  confirmation windows are owned by EDMC's main window, so a graceful close
-  (the window X, an external WM_CLOSE, or `taskkill` without `/F`) reaches
-  EDMC. Closing one of those windows from its own title bar closes only that
-  window.
-- **Windows logoff, restart and shutdown.** Salty answers the session-end
-  messages and asks EDMC to run its normal close, so the process exits with
-  the session while a Salty window is open.
-- **Nothing is grabbed or left modal.** Confirmation dialogs no longer grab
-  the application, and no Salty window forces the keyboard focus. On the way
-  out, Salty cancels its timers and destroys every window it opened.
-  `SaltyChat.log` and the saved settings are left as they were; an open
-  settings window still saves the choices it is showing.
-
-### 1.2.2
-
-- **Hide from mouse fix:** Detect mode only hides the pop-out while Elite
-  Dangerous is running. Leaving the game on foot and reopening EDMC no longer
-  leaves the pop-out click-through; Shutdown and MainMenu clear the state.
-
-### 1.2.1
-
-- **Stay on top on Linux:** Salty keeps reapplying the window manager's above
-  flag while the pop-out is open. A focused fullscreen or borderless-fullscreen
-  game still uses the window manager's fullscreen layer, so it can cover the
-  pop-out. On KDE Plasma 6, add a window rule for the Salty pop-out and set
-  **Layer** to **Overlay**. On other desktops, use windowed mode or Modern
-  Overlay notifications.
-
-### 1.2.0
-
-- **Hide the pop-out from mouse** (Windows). While active, clicks pass through
-  the pop-out window to whatever is underneath. **Hide the pop-out from mouse
-  when on foot** in Settings starts off; while it is on, the pop-out becomes
-  click-through whenever your commander is on foot. Right-click the chat and
-  pick **Hide from mouse: Detect / Hidden / Off** to override for the session,
-  and toggling the Settings checkbox returns it to Detect. While clicks pass
-  through, the title bar reads **Salty (hidden from mouse)**.
-
-### 1.1.1
-
-- The main-window scrollbar thumb stays a full indicator when the log is at
-  the bottom, instead of collapsing into a short dash.
-- The main window shows the last 30 messages. The pop-out and `SaltyChat.log`
-  keep the full history.
-- Scrolling that main log to the top, when older messages exist, tells you to
-  click the box to expand for more history.
-- Private lines keep the **[Private]** tag and use a direction:
-  `[Private] Name > Me:` incoming and `[Private] Me > Name:` outgoing.
-  Other channels stay as they are.
-- The hover tip closes when the chat box is clicked, including when that click
-  opens the pop-out.
-- The main window redraws its visible lines in one pass. Scrolling uses a
-  cached flag to decide whether the history note should show.
-
-### 1.1.0
-
-- Private messages show **From:** on incoming lines and **To:** plus the
-  recipient on outgoing lines. Both labels can be turned off in Settings.
-  The local commander is logged as **Me**.
-- The chat log file records who a private message is from and who it is to.
-- **Options** on the pop-out opens Settings. **Clear Chat logs** and
-  **Open Log Folder** are on that page. Clearing the pop-out chat still asks
-  first.
-- Channel colour pickers for Local, System, Private, Wing, Squadron and Officer.
-  Modern Overlay uses the same colours, and wraps notification text at about
-  36 characters without splitting words.
-- The startup hint lasts 6 seconds, and a click during that time closes it and
-  opens the pop-out. The main chat box uses the arrow cursor, has no border,
-  and its scrollbar thumb is larger.
-
-### 1.0.2
-
-- **Hide Boxes.** Salty Settings has a Hide Boxes button under Show messages in.
-  It removes the channel, Time, and Origin checkboxes from the pop-out window.
-  The button then reads Show Boxes, and the choice is saved. The checkboxes in
-  Settings stay available, so filters still apply.
-- **Quality of life.** The pop-out can stay clear of the filter row while Clear,
-  Pause Chat, Stay on top, and Opacity remain. Opening the pop-out again keeps
-  the same view.
-
-### 1.0.1
-
-- Opacity slider for the pop-out window, and alignment fixes in Settings.
-- Squadron Leaders channel label renamed to Officer.
-
-### 1.0.0
-
-- First release. Chat log, channel filters, pop-out window, stay-on-top,
-  on-screen notifications, and chat logging.
+- **Pop-out goes behind the game on Linux.** A fullscreen game can cover it. On KDE Plasma 6, add a window rule for the pop-out and set **Layer** to **Overlay**. On other desktops, use windowed mode.
 
 </details>
 
-## Development
+## What's new
 
-The plugin is `load.py` plus a few small modules beside it (`salty_look.py` draws the
-header, buttons and ticks), so it can be installed by dropping the files into `plugins/Salty/` (see [Install](#install)).
+### 1.3.0
 
-### EDMC plugin API
+- **New look** for the EDMC window, the pop-out and the settings window. It follows your EDMC theme
+- **New setting: how many lines the chat box grows to**, from 2 to 30 (default 4). It is in Salty's settings window and in **File > Settings > Salty**
+- Buttons in the EDMC window for the pop-out and the settings
+- Easier to read: names are bold in their channel's colour, the time is small, and long messages are indented
+- No more empty line under the newest message, and the box shrinks to one line while the pop-out is open
 
-`load.py` exposes the standard EDMC plugin entry points. There is no separate HTTP
-API: the plugin is driven by EDMC and by Elite Dangerous journal events, so the
-"public interface" is the set of callbacks another EDMC plugin or EDMC itself can call.
+[Older changes](https://github.com/Duceowen/Salty/blob/main/CHANGELOG.md)
 
-| Callback | Purpose |
-| --- | --- |
-| `plugin_start3(plugin_dir)` | Called by EDMC on load; returns the display name `"Salty"`. |
-| `plugin_app(parent)` | Builds and returns the widget shown on EDMC's Salty tab. |
-| `plugin_prefs(parent, cmdr, is_beta)` | Builds the Salty tab in EDMC's Settings dialog. |
-| `prefs_changed(cmdr, is_beta)` | Persists the settings-tab widgets into EDMC's config. |
-| `journal_entry(cmdr, is_beta, system, station, entry, state)` | Consumes `ReceiveText` / `SendText` journal events. |
-| `plugin_stop()` | Releases resources when EDMC unloads the plugin. |
+## Credits and license
 
-Example (from another EDMC plugin) — read the settings this plugin persists:
+Ported from **Observatory Communicator** by Vithigar ([Elite Observatory Core](https://github.com/Xjph/ObservatoryCore), MIT).
 
-```python
-from config import config
-
-# Channel visibility and notification toggles, e.g. 'salty_show_local',
-# 'salty_notify_local', plus 'salty_overlay', 'salty_timestamps',
-# 'salty_origins', 'salty_chat_logging',
-# 'salty_hide_boxes', and 'salty_color_local' (plus the other channel colours).
-show_local = config.get_bool("salty_show_local")
-```
-
-```javascript
-// The same keys are plain entries in EDMC's config, so they can also be read
-// outside Python (e.g. to drive an external tooltip or stream overlay).
-// config.toml -> salty_show_local = true
-```
-
-### Continuous integration
-
-`.github/workflows/ci.yml` runs on every push and pull request. It byte-compiles
-`load.py`, checks that `__version__` is strict SemVer, and lints with ruff
-(`--select E9,F`).
-
-### Plugin registry listing
-
-`.github/registry/Salty.json` is the entry submitted to the
-[EDMC Plugin Registry](https://github.com/EDCD/EDMC-Plugin-Registry), which is what
-makes the plugin appear in EDMC's plugin browser. When cutting a new version, bump
-`__version__` in `load.py`, update `pluginVer`, `pluginLastUpdate` and
-`pluginLastTestedEDMC` here, then open a PR to the registry with the updated file.
-
-## Credits
-
-Ported from **Observatory Communicator** by Vithigar (Elite Observatory Core, MIT).
-
-## License
-
-MIT — see [LICENSE](LICENSE). The original `Copyright (c) 2021 Jonathan Miller`
-notice is retained because this is a derivative work of Elite Observatory Core.
+[MIT](LICENSE). The original copyright notice is kept.
