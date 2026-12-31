@@ -36,12 +36,14 @@ import myNotebook as nb
 from config import appname, config
 from status_flags import is_scanner_focus, on_foot_from_status
 
+import salty_look as look
+
 try:
     from theme import theme
 except Exception:  # pragma: no cover - theme is optional
     theme = None
 
-__version__ = "1.2.6"
+__version__ = "1.3.0"
 
 PLUGIN_DISPLAY_NAME = "Salty"
 PLUGIN_INTERNAL_NAME = "Salty"
@@ -145,6 +147,9 @@ MAIN_HISTORY_LIMIT = 30
 # It shrinks to fit a short or empty log so it does not leave a tall blank gap,
 # and grows again as messages arrive.
 MAIN_TEXT_MAX_LINES = 4
+# The player can raise that cap. MAIN_HISTORY_LIMIT messages always fill it.
+MAIN_LINES_MIN = 2
+MAIN_LINES_MAX = 30
 
 NOTIFY_ID_PREFIX = "salty-"
 
@@ -335,6 +340,30 @@ def _origin_key() -> str:
 
 def _color_key(channel: str) -> str:
     return f"{CONFIG_PREFIX}_color_{channel}"
+
+
+def _main_lines_key() -> str:
+    return f"{CONFIG_PREFIX}_main_lines"
+
+
+def _main_lines() -> int:
+    """How many lines the chat box in the EDMC window may grow to."""
+    value = _cfg_int(_main_lines_key(), MAIN_TEXT_MAX_LINES)
+    return max(MAIN_LINES_MIN, min(MAIN_LINES_MAX, value))
+
+
+def _set_main_lines(value: Any) -> None:
+    lines = max(MAIN_LINES_MIN, min(MAIN_LINES_MAX, _to_int(value, _main_lines())))
+    try:
+        config.set(_main_lines_key(), lines)
+    except Exception:
+        logger.exception("Failed to persist the number of chat lines")
+    _fit_main_text_height()
+    if _main_text is not None and not _is_frozen():
+        try:
+            _main_text.see("end")
+        except Exception:
+            pass
 
 
 def _chat_logging_key() -> str:
@@ -1722,7 +1751,7 @@ def _trim(text: tk.Text) -> None:
 
 
 def _fit_main_text_height() -> None:
-    """Shrink the chat box to its content, up to MAIN_TEXT_MAX_LINES.
+    """Shrink the chat box to its content, up to the player's line setting.
 
     An almost empty log would otherwise sit inside a fixed tall box with a
     blank lower gap. The box grows line by line as messages arrive and scrolls
@@ -1736,12 +1765,12 @@ def _fit_main_text_height() -> None:
             return
         if text.winfo_width() <= 1:
             return
-        content = int(text.count("1.0", "end", "displaylines")[0]) - 1
+        content = int((text.count("1.0", "end-1c", "displaylines") or (0,))[0]) + 1
     except Exception:
         return
     if content < 0:
         content = 0
-    want = max(1, min(content, MAIN_TEXT_MAX_LINES))
+    want = max(1, min(content, _main_lines()))
     try:
         if int(text.cget("height")) != want:
             text.configure(height=want)
@@ -1770,8 +1799,22 @@ def _items_for_view(text: tk.Text) -> list[dict[str, Any]]:
 
 
 def _insert_item(text: tk.Text, item: dict[str, Any]) -> None:
-    text.insert("end", _format_prefix(item), (f"ch_{item['channel']}",))
-    text.insert("end", f"{item['message']}\n")
+    """One chat row: small time, channel, who, then the message."""
+    if text.index("end-1c") != "1.0":
+        text.insert("end", "\n")  # between rows, so the box has no empty last line
+    channel = f"ch_{item['channel']}"
+    if _timestamps_shown():
+        text.insert("end", f"{item['time']}  ", ("salty_time",))
+    if _origins_shown():
+        label = CHANNEL_LABELS.get(item["channel"], item["channel"])
+        text.insert("end", f"{label.upper()}  ", (channel, "salty_origin"))
+    who = str(item.get("from") or "")
+    if item.get("channel") == "private":
+        target = "Me" if item.get("incoming") else str(item.get("to") or "").strip()
+        who = f"{who} > {target}" if who and target else who
+    text.insert("end", f"{who}:", (channel, "salty_name"))
+    text.insert("end", f" {item['message']}")
+    text.tag_add("salty_row", "end-1c linestart", "end")
 
 
 def _append_item(text: tk.Text, item: dict[str, Any]) -> None:
@@ -2107,6 +2150,12 @@ def _open_log_folder() -> None:
 def _tag_text(text: tk.Text) -> None:
     for channel in CHANNELS:
         text.tag_configure(f"ch_{channel}", foreground=_channel_color(channel))
+    font, colors = look.fonts(text), look.colors(text)
+    text.configure(font=font["chat"])
+    text.tag_configure("salty_row", lmargin2=round(font["u"] * 0.7))
+    text.tag_configure("salty_time", font=font["small"], foreground=colors["dim"])
+    text.tag_configure("salty_origin", font=font["head"])
+    text.tag_configure("salty_name", font=font["chat_bold"])
 
 
 def _apply_channel_colors() -> None:
@@ -2257,7 +2306,7 @@ class ThemedScrollbar(tk.Canvas):
         self._bottom = bottom
         color = self._thumb_active if self._drag else self._thumb
         self.create_rectangle(
-            2, top + 1, w - 2, bottom - 1, fill=color, outline="", tags="thumb"
+            w - max(4, w // 3) - 1, top + 1, w - 1, bottom - 1, fill=color, outline="", tags="thumb"
         )
 
     def _on_press(self, event) -> None:
@@ -2888,25 +2937,32 @@ def _ui_font(delta: int = 0):
         return None
 
 
+def _button(parent: tk.Widget, text: str, command, **options) -> tk.Button:
+    """A flat button inside a thin frame. Pack or grid ``button.master``."""
+    border = tk.Frame(parent, padx=1, pady=1)
+    border._salty_border = True  # type: ignore[attr-defined]
+    button = tk.Button(
+        border, text=text, command=command, font=_ui_font(0), relief="flat", bd=0, padx=8, pady=2, **options
+    )
+    button.pack(fill="both", expand=True)
+    return button
+
+
 def _style_tree(root: tk.Widget, bg: str, fg: str) -> None:
     """Recolour every widget under ``root`` to match the active EDMC theme."""
     for widget in _walk(root):
         try:
             if isinstance(widget, ThemedScrollbar):
                 widget.apply_theme(bg, fg)
+            elif isinstance(widget, look.Drawn):
+                widget.refresh()
+            elif getattr(widget, "_salty_border", False):
+                pass  # coloured with the button inside it
             elif isinstance(widget, (tk.Toplevel, tk.Frame)):
                 widget.configure(background=bg)
             elif isinstance(widget, tk.Checkbutton):
-                widget.configure(
-                    background=bg,
-                    foreground=fg,
-                    activebackground=bg,
-                    activeforeground=fg,
-                    disabledforeground=fg,
-                    selectcolor=bg,
-                    highlightthickness=0,
-                    bd=0,
-                )
+                channel = getattr(widget, "_salty_channel", None)
+                look.style_tick(widget, _channel_color(channel) if channel else None)
             elif isinstance(widget, tk.Scrollbar):
                 widget.configure(
                     background=fg,
@@ -2918,13 +2974,7 @@ def _style_tree(root: tk.Widget, bg: str, fg: str) -> None:
                     elementborderwidth=0,
                 )
             elif isinstance(widget, tk.Menubutton):
-                widget.configure(
-                    background=bg,
-                    foreground=fg,
-                    activebackground=bg,
-                    activeforeground=fg,
-                    highlightthickness=0,
-                )
+                look.style_button(widget)
             elif isinstance(widget, tk.Menu):
                 widget.configure(
                     background=bg,
@@ -2936,20 +2986,19 @@ def _style_tree(root: tk.Widget, bg: str, fg: str) -> None:
             elif isinstance(widget, tk.Button):
                 if getattr(widget, "_salty_color_swatch", False):
                     continue
-                widget.configure(
-                    background=bg,
-                    foreground=fg,
-                    activebackground=bg,
-                    activeforeground=fg,
-                    highlightthickness=0,
-                )
+                border = widget.master if getattr(widget.master, "_salty_border", False) else None
+                look.style_button(widget, border)
             elif isinstance(widget, tk.Entry):
+                shades = look.colors(widget)
                 widget.configure(
-                    background=bg,
+                    background=shades["tint"],
                     foreground=fg,
                     insertbackground=fg,
-                    highlightthickness=0,
-                    highlightbackground=bg,
+                    relief="flat",
+                    bd=3,
+                    highlightthickness=1,
+                    highlightbackground=shades["edge"],
+                    highlightcolor=shades["accent"],
                 )
             elif isinstance(widget, tk.Text):
                 widget.configure(
@@ -2964,7 +3013,8 @@ def _style_tree(root: tk.Widget, bg: str, fg: str) -> None:
                     cursor="arrow",
                 )
             elif isinstance(widget, tk.Label):
-                widget.configure(background=bg, foreground=fg)
+                hint = getattr(widget, "_salty_hint", False)
+                widget.configure(background=bg, foreground=look.colors(widget)["dim"] if hint else fg)
         except Exception:
             pass
 
@@ -2999,6 +3049,7 @@ def _style_chat_texts() -> None:
     for text in _views:
         try:
             text.configure(background=bg, foreground=fg, insertbackground=fg)
+            _tag_text(text)
         except Exception:
             pass
 
@@ -3043,6 +3094,7 @@ def _set_popout_active(active: bool) -> None:
             text.insert("end", POPOUT_ACTIVE_TEXT)
             text.configure(state="disabled")
             text.yview_moveto(0)
+            _fit_main_text_height()
         else:
             if text not in _views:
                 _views.append(text)
@@ -3089,16 +3141,17 @@ def _make_toggle_checks(
     _ensure_filter_vars()
     checks: list[tk.Checkbutton] = []
     for channel in CHANNELS:
-        checks.append(
-            tk.Checkbutton(
-                parent,
-                text=CHANNEL_LABELS[channel],
-                variable=_filter_vars[channel],
-                command=_on_filter_change,
-                font=_ui_font(font_delta),
-                anchor="w",
-            )
+        check = tk.Checkbutton(
+            parent,
+            text=CHANNEL_LABELS[channel],
+            variable=_filter_vars[channel],
+            command=_on_filter_change,
+            font=_ui_font(font_delta),
+            anchor="w",
         )
+        check._salty_channel = channel  # type: ignore[attr-defined]
+        look.style_tick(check, _channel_color(channel))
+        checks.append(check)
     if include_timestamp:
         checks.append(
             tk.Checkbutton(
@@ -3134,23 +3187,32 @@ def _build_toggle_grid(
     padx: int = 6,
     pady: int = 2,
 ) -> list[tk.Checkbutton]:
-    """Lay the checkboxes out in a fixed grid (deterministic size, no reflow)."""
+    """Lay the checkboxes out in even columns: ``columns`` of them, or more in a wide window."""
     checks = _make_toggle_checks(
         parent,
         include_timestamp,
         include_origin,
         font_delta,
     )
-    for col in range(columns):
-        parent.grid_columnconfigure(col, weight=1)
-    for index, check in enumerate(checks):
-        check.grid(
-            row=index // columns,
-            column=index % columns,
-            sticky="ew",
-            padx=padx,
-            pady=pady,
-        )
+    for check in checks:
+        look.style_tick(check, _channel_color(check._salty_channel) if hasattr(check, "_salty_channel") else None)
+    laid = [0]
+
+    def lay(count: int) -> None:
+        if count == laid[0]:
+            return
+        for col in range(max(count, laid[0])):
+            parent.grid_columnconfigure(col, weight=1 if col < count else 0, uniform="toggles" if col < count else "")
+        laid[0] = count
+        for index, check in enumerate(checks):
+            check.grid(row=index // count, column=index % count, sticky="w", padx=padx, pady=pady)
+
+    def fit(event: tk.Event) -> None:
+        widest = max(check.winfo_reqwidth() for check in checks) + 2 * padx
+        lay(max(columns, min(len(checks), event.width // max(1, widest))))
+
+    lay(columns)
+    parent.bind("<Configure>", fit, add="+")
     return checks
 
 
@@ -3262,11 +3324,27 @@ def _open_settings() -> None:
     body = tk.Frame(dlg, background=bg)
     body.pack(fill="both", expand=True, padx=14, pady=12)
 
-    tk.Label(
-        body, text="Show messages in:", background=bg, foreground=fg, font=_ui_font(0)
-    ).pack(anchor="w")
-    strip = tk.Frame(body, background=bg)
-    strip.pack(fill="x", pady=(2, 8))
+    def _heading(text: str, first: bool = False) -> None:
+        look.Heading(body, text).pack(fill="x", pady=(0 if first else 12, 4))
+
+    def _row() -> tk.Frame:
+        row = tk.Frame(body, background=bg)
+        row.pack(fill="x", pady=2)
+        return row
+
+    def _tick(text: str, variable: tk.BooleanVar, command=None) -> None:
+        options = {"command": command} if command else {}
+        tk.Checkbutton(body, text=text, variable=variable, font=_ui_font(0), anchor="w", **options).pack(
+            anchor="w", pady=1
+        )
+
+    def _hint(text: str) -> None:
+        label = tk.Label(body, text=text, font=_ui_font(-1), justify="left", wraplength=440, anchor="w")
+        label._salty_hint = True  # type: ignore[attr-defined]
+        label.pack(anchor="w", padx=(22, 0), pady=(0, 3))
+
+    _heading("Show messages in", first=True)
+    strip = _row()
     _build_toggle_grid(
         strip,
         include_timestamp=True,
@@ -3274,40 +3352,29 @@ def _open_settings() -> None:
         font_delta=0,
     )
 
-    def _toggle_hide_boxes() -> None:
-        hidden = not _boxes_hidden()
-        _set_boxes_hidden(hidden)
-        hide_boxes_btn.configure(text="Show Boxes" if hidden else "Hide Boxes")
+    _heading("Chat box in the main window")
+    lines_row = _row()
+    lines_var = tk.IntVar(value=_main_lines())
+    tk.Label(lines_row, text="Grows to this many lines", font=_ui_font(0)).pack(side="left")
+    tk.Label(lines_row, textvariable=lines_var, font=_ui_font(0), width=3, anchor="e").pack(side="right")
+    look.Slider(lines_row, lines_var, MAIN_LINES_MIN, MAIN_LINES_MAX, width=9).pack(side="right")
+    lines_var.trace_add("write", lambda *_args: _set_main_lines(lines_var.get()))
 
-    hide_boxes_btn = tk.Button(
-        body,
-        text="Show Boxes" if _boxes_hidden() else "Hide Boxes",
-        command=_toggle_hide_boxes,
-        font=_ui_font(0),
-    )
-    hide_boxes_btn.pack(anchor="w", pady=(0, 8))
-
-    tk.Label(
-        body,
-        text="Channel colors (chat log and Modern Overlay):",
-        background=bg,
-        foreground=fg,
-        font=_ui_font(0),
-    ).pack(anchor="w")
-    color_row = tk.Frame(body, background=bg)
-    color_row.pack(fill="x", pady=(2, 8))
+    _heading("Channel colors")
+    color_row = _row()
     color_buttons: dict[str, tk.Button] = {}
 
     def _paint_swatch(channel: str, button: tk.Button) -> None:
         color = _channel_color(channel)
-        ink = _contrast_on(color)
+        shades = look.colors(button)
         button.configure(
             text=CHANNEL_LABELS[channel],
-            background=color,
-            foreground=ink,
+            background=shades["tint"],
+            foreground=color if shades["dark"] else shades["text"],
             activebackground=color,
-            activeforeground=ink,
+            activeforeground=_contrast_on(color),
         )
+        button.master.configure(background=color)
 
     def _pick_color(channel: str) -> None:
         button = color_buttons.get(channel)
@@ -3326,40 +3393,63 @@ def _open_settings() -> None:
         if not hex_color:
             return
         _set_channel_color(channel, str(hex_color))
+        _style_chat_texts()  # the ticks use the same colours
         _paint_swatch(channel, button)
 
     for index, channel in enumerate(COLOR_CHANNELS):
-        button = tk.Button(
-            color_row,
-            command=lambda channel=channel: _pick_color(channel),
-            font=_ui_font(0),
-            width=10,
-            relief="flat",
-            bd=0,
-            highlightthickness=0,
-        )
+        button = _button(color_row, "", lambda channel=channel: _pick_color(channel))
         button._salty_color_swatch = True  # type: ignore[attr-defined]
         _paint_swatch(channel, button)
-        button.grid(row=index // 3, column=index % 3, sticky="ew", padx=4, pady=2)
+        button.master.grid(row=index // 3, column=index % 3, sticky="ew", padx=(0, 6), pady=3)
         color_buttons[channel] = button
     for column in range(3):
-        color_row.grid_columnconfigure(column, weight=1)
+        color_row.grid_columnconfigure(column, weight=1, uniform="colors")
 
-    log_actions = tk.Frame(body, background=bg)
-    log_actions.pack(anchor="w", fill="x", pady=(0, 8))
-    tk.Button(
-        log_actions,
-        text="Clear Chat logs",
-        command=_clear_chat_log,
-        font=_ui_font(0),
-    ).pack(side="left")
-    tk.Button(
-        log_actions,
-        text="Open Log Folder",
-        command=_open_log_folder,
-        font=_ui_font(0),
-    ).pack(side="left", padx=(8, 0))
+    _heading("Pop-out window")
+    _ensure_filter_vars()
+    _topmost_var.set(_cfg_bool(_stay_on_top_key(), DEFAULT_STAY_ON_TOP))
+    _tick("Stay on top of the game", _topmost_var, _toggle_stay_on_top)
 
+    hide_scan_var = tk.BooleanVar(
+        value=_cfg_bool(_hide_during_dss_fss_key(), DEFAULT_HIDE_DURING_DSS_FSS)
+    )
+
+    def _toggle_hide_scanner() -> None:
+        try:
+            config.set(_hide_during_dss_fss_key(), bool(hide_scan_var.get()))
+        except Exception:
+            logger.exception("Failed to persist the hide-during-DSS/FSS setting")
+        _apply_scanner_visibility()
+
+    _tick("Hide during DSS/FSS", hide_scan_var, _toggle_hide_scanner)
+
+    hide_var = tk.BooleanVar(value=_cfg_bool(_hide_on_foot_key(), False))
+
+    def _toggle_hide_on_foot() -> None:
+        try:
+            config.set(_hide_on_foot_key(), bool(hide_var.get()))
+        except Exception:
+            logger.exception("Failed to persist the hide-from-mouse setting")
+        _reset_hide_to_auto()
+
+    _tick("Hide from mouse when on foot", hide_var, _toggle_hide_on_foot)
+    _hint("Windows only: clicks pass through. Right-click the chat to override.")
+
+    def _toggle_hide_boxes() -> None:
+        hidden = not _boxes_hidden()
+        _set_boxes_hidden(hidden)
+        hide_boxes_btn.configure(text="Show Boxes" if hidden else "Hide Boxes")
+
+    boxes_row = _row()
+    hide_boxes_btn = _button(
+        boxes_row, "Show Boxes" if _boxes_hidden() else "Hide Boxes", _toggle_hide_boxes
+    )
+    hide_boxes_btn.master.pack(side="left")
+    boxes_note = tk.Label(boxes_row, text="The channel boxes under the pop-out", font=_ui_font(-1))
+    boxes_note._salty_hint = True  # type: ignore[attr-defined]
+    boxes_note.pack(side="left", padx=(8, 0))
+
+    _heading("On-screen notifications")
     overlay_var = tk.BooleanVar(
         value=_cfg_bool(f"{CONFIG_PREFIX}_overlay", DEFAULT_OVERLAY_ENABLED)
     )
@@ -3374,167 +3464,17 @@ def _open_settings() -> None:
     )
     if size_var.get() not in OVERLAY_SIZES:
         size_var.set(DEFAULT_OVERLAY_SIZE)
+    _tick("Show messages on screen (requires Modern Overlay)", overlay_var)
 
-    tk.Checkbutton(
-        body,
-        text="On-screen notifications (requires Modern Overlay)",
-        variable=overlay_var,
-        background=bg,
-        foreground=fg,
-        activebackground=bg,
-        activeforeground=fg,
-        selectcolor=bg,
-        highlightthickness=0,
-        bd=0,
-        font=_ui_font(0),
-        anchor="w",
-    ).pack(anchor="w", pady=(0, 8))
-
-    chat_var = tk.BooleanVar(value=_chat_logging_enabled())
-    tk.Checkbutton(
-        body,
-        text="Chat logging (keep the chat history in a log file)",
-        variable=chat_var,
-        background=bg,
-        foreground=fg,
-        activebackground=bg,
-        activeforeground=fg,
-        selectcolor=bg,
-        highlightthickness=0,
-        bd=0,
-        font=_ui_font(0),
-        anchor="w",
-    ).pack(anchor="w", pady=(0, 8))
-
-    _ensure_filter_vars()
-    _topmost_var.set(_cfg_bool(_stay_on_top_key(), DEFAULT_STAY_ON_TOP))
-    tk.Checkbutton(
-        body,
-        text="Stay on top of the game",
-        variable=_topmost_var,
-        command=_toggle_stay_on_top,
-        background=bg,
-        foreground=fg,
-        activebackground=bg,
-        activeforeground=fg,
-        selectcolor=bg,
-        highlightthickness=0,
-        bd=0,
-        font=_ui_font(0),
-        anchor="w",
-    ).pack(anchor="w", pady=(0, 8))
-
-    hide_scan_var = tk.BooleanVar(
-        value=_cfg_bool(_hide_during_dss_fss_key(), DEFAULT_HIDE_DURING_DSS_FSS)
-    )
-
-    def _toggle_hide_scanner() -> None:
-        try:
-            config.set(_hide_during_dss_fss_key(), bool(hide_scan_var.get()))
-        except Exception:
-            logger.exception("Failed to persist the hide-during-DSS/FSS setting")
-        _apply_scanner_visibility()
-
-    tk.Checkbutton(
-        body,
-        text="Hide during DSS/FSS",
-        variable=hide_scan_var,
-        command=_toggle_hide_scanner,
-        background=bg,
-        foreground=fg,
-        activebackground=bg,
-        activeforeground=fg,
-        selectcolor=bg,
-        highlightthickness=0,
-        bd=0,
-        font=_ui_font(0),
-        anchor="w",
-    ).pack(anchor="w", pady=(0, 8))
-    tk.Label(
-        body,
-        text="Hides the chat pop-out while you use the surface scanner or FSS, then puts it back where it was.",
-        background=bg,
-        foreground=fg,
-        font=_ui_font(0),
-        justify="left",
-        wraplength=420,
-        anchor="w",
-    ).pack(anchor="w", pady=(0, 8))
-
-    hide_var = tk.BooleanVar(value=_cfg_bool(_hide_on_foot_key(), False))
-
-    def _toggle_hide_on_foot() -> None:
-        try:
-            config.set(_hide_on_foot_key(), bool(hide_var.get()))
-        except Exception:
-            logger.exception("Failed to persist the hide-from-mouse setting")
-        _reset_hide_to_auto()
-
-    tk.Checkbutton(
-        body,
-        text="Hide the pop-out from mouse when on foot",
-        variable=hide_var,
-        command=_toggle_hide_on_foot,
-        background=bg,
-        foreground=fg,
-        activebackground=bg,
-        activeforeground=fg,
-        selectcolor=bg,
-        highlightthickness=0,
-        bd=0,
-        font=_ui_font(0),
-        anchor="w",
-    ).pack(anchor="w", pady=(0, 8))
-    tk.Label(
-        body,
-        text="Windows only: clicks pass through the pop-out while your commander\nis on foot. Right-click the chat and pick Hide from mouse to override.",
-        background=bg,
-        foreground=fg,
-        font=_ui_font(0),
-        justify="left",
-        anchor="w",
-    ).pack(anchor="w", pady=(0, 8))
-
-    grid = tk.Frame(body, background=bg)
-    grid.pack(fill="x")
-
-    def _label(text: str, row: int, col: int) -> None:
-        tk.Label(grid, text=text, background=bg, foreground=fg, font=_ui_font(0)).grid(
-            row=row, column=col, sticky="w", pady=2
-        )
-
-    def _entry(var: tk.StringVar, row: int, col: int) -> None:
-        tk.Entry(
-            grid,
-            textvariable=var,
-            width=6,
-            justify="right",
-            background=bg,
-            foreground=fg,
-            insertbackground=fg,
-            highlightthickness=0,
-            bd=1,
-        ).grid(row=row, column=col, sticky="w", padx=(4, 14), pady=2)
-
-    _label("Position X:", 0, 0)
-    _entry(x_var, 0, 1)
-    _label("Y:", 0, 2)
-    _entry(y_var, 0, 3)
-    _label("Duration (s):", 1, 0)
-    _entry(ttl_var, 1, 1)
-    _label("Size:", 1, 2)
+    grid = _row()
+    for column, (text, variable) in enumerate(
+        (("X", x_var), ("Y", y_var), ("Seconds", ttl_var), ("Size", None))
+    ):
+        tk.Label(grid, text=text, font=_ui_font(0)).pack(side="left", padx=(0 if column == 0 else 12, 4))
+        if variable is not None:
+            tk.Entry(grid, textvariable=variable, width=5, justify="right").pack(side="left")
     size_menu = tk.OptionMenu(grid, size_var, *OVERLAY_SIZES)
-    size_menu.configure(
-        background=bg,
-        foreground=fg,
-        activebackground=bg,
-        activeforeground=fg,
-        highlightthickness=0,
-        bd=1,
-        width=6,
-        anchor="w",
-        font=_ui_font(0),
-    )
+    size_menu.configure(indicatoron=False, width=7, font=_ui_font(0), padx=6, pady=3)
     size_menu["menu"].configure(
         background=bg,
         foreground=fg,
@@ -3542,7 +3482,14 @@ def _open_settings() -> None:
         activeforeground=bg,
         borderwidth=0,
     )
-    size_menu.grid(row=1, column=3, sticky="w", padx=(4, 0), pady=2)
+    size_menu.pack(side="left")
+
+    _heading("Chat log")
+    chat_var = tk.BooleanVar(value=_chat_logging_enabled())
+    _tick("Keep the chat history in a log file", chat_var)
+    log_actions = _row()
+    _button(log_actions, "Open Log Folder", _open_log_folder).master.pack(side="left")
+    _button(log_actions, "Clear Chat logs", _clear_chat_log).master.pack(side="left", padx=(8, 0))
 
     btns = tk.Frame(body, background=bg)
     btns.pack(fill="x", pady=(12, 0))
@@ -3564,18 +3511,7 @@ def _open_settings() -> None:
 
     dlg._salty_close = _close  # type: ignore[attr-defined]
 
-    tk.Button(
-        btns,
-        text="Close",
-        width=10,
-        command=_close,
-        background=bg,
-        foreground=fg,
-        activebackground=bg,
-        activeforeground=fg,
-        highlightthickness=0,
-        font=_ui_font(0),
-    ).pack(side="right")
+    _button(btns, "Close", _close, width=10).master.pack(side="right")
 
     dlg.protocol("WM_DELETE_WINDOW", _close)
     dlg.bind("<Escape>", lambda _e: _close())
@@ -3693,16 +3629,12 @@ def _open_popout() -> None:
     # chat area absorbs whatever space is left.
     bottom = tk.Frame(_popout)
     bottom.pack(side="bottom", fill="x", padx=4, pady=(0, 4))
-    tk.Button(bottom, text="Clear", command=_clear_messages, font=_ui_font(1)).pack(
-        side="left"
-    )
-    tk.Button(bottom, text="Options", command=_open_settings, font=_ui_font(1)).pack(
-        side="left", padx=(8, 0)
-    )
+    _button(bottom, "Options", _open_settings).master.pack(side="left")
+    _button(bottom, "Clear", _clear_messages).master.pack(side="left", padx=(6, 0))
     freeze = tk.Checkbutton(
-        bottom, text="Pause Chat", variable=_freeze_var, font=_ui_font(1)
+        bottom, text="Pause Chat", variable=_freeze_var, font=_ui_font(0)
     )
-    freeze.pack(side="left", padx=(8, 0))
+    freeze.pack(side="left", padx=(10, 0))
     _ensure_filter_vars()
     _topmost_var.set(_cfg_bool(_stay_on_top_key(), DEFAULT_STAY_ON_TOP))
     topmost = tk.Checkbutton(
@@ -3710,30 +3642,14 @@ def _open_popout() -> None:
         text="Stay on top",
         variable=_topmost_var,
         command=_toggle_stay_on_top,
-        font=_ui_font(1),
+        font=_ui_font(0),
     )
     topmost.pack(side="left", padx=(8, 0))
 
     opacity = _popout_opacity()
     opacity_var = tk.IntVar(value=opacity)
-    _bg, _fg = _theme_colors()
-    tk.Label(bottom, text="Opacity:", font=_ui_font(1), background=_bg, foreground=_fg).pack(side="right", padx=(0, 4))
-    opacity_slider = tk.Scale(
-        bottom,
-        from_=10,
-        to=100,
-        orient=tk.HORIZONTAL,
-        variable=opacity_var,
-        showvalue=False,
-        length=100,
-        background=_bg,
-        foreground=_fg,
-        activebackground=_bg,
-        highlightthickness=0,
-        troughcolor=_bg,
-        relief="flat",
-    )
-    opacity_slider.pack(side="right")
+    look.Slider(bottom, opacity_var, 10, 100, width=4).pack(side="right", padx=(4, 2))
+    tk.Label(bottom, text="Opacity", font=_ui_font(0)).pack(side="right")
 
     def _on_opacity_change(*_args) -> None:
         _apply_popout_opacity(opacity_var.get())
@@ -3747,7 +3663,7 @@ def _open_popout() -> None:
     toggles = tk.Frame(_popout)
     _popout_toggles = toggles
     _build_toggle_grid(
-        toggles, include_timestamp=True, include_origin=True, columns=3, font_delta=1
+        toggles, include_timestamp=True, include_origin=True, columns=3, font_delta=0, pady=0
     )
     if not _boxes_hidden():
         toggles.pack(side="bottom", fill="x", padx=4, pady=(0, 2))
@@ -3771,7 +3687,7 @@ def _open_popout() -> None:
         width=64,
         spacing1=0,
         spacing2=0,
-        spacing3=10,
+        spacing3=6,
         relief="flat",
         borderwidth=0,
         highlightthickness=0,
@@ -3875,27 +3791,9 @@ def _open_popout() -> None:
     text.configure(state="disabled")
     _set_popout_active(True)
 
-    def _restyle_opacity():
-        try:
-            s_bg, s_fg = _theme_colors()
-            opacity_slider.configure(
-                background=s_bg,
-                foreground=s_fg,
-                activebackground=s_bg,
-                troughcolor=s_bg,
-            )
-            bottom.configure(background=s_bg)
-            for child in bottom.winfo_children():
-                if isinstance(child, tk.Label):
-                    child.configure(background=s_bg, foreground=s_fg)
-        except Exception:
-            pass
-
     try:
         _after(_popout, 0, _style_chat_texts)
         _after(_popout, 300, _style_chat_texts)
-        _after(_popout, 150, _restyle_opacity)
-        _after(_popout, 500, _restyle_opacity)
         _after(_popout, 150, lambda: _theme_titlebar(_popout))
         _after(_popout, 0, lambda: _apply_stay_on_top(_popout))
         _after(_popout, 150, lambda: _apply_stay_on_top(_popout))
@@ -3914,6 +3812,15 @@ def plugin_app(parent: tk.Frame) -> tk.Frame:
 
     _ensure_filter_vars()
 
+    header = look.Header(_main_frame, PLUGIN_DISPLAY_NAME, "chat", slim=True, on_title=_open_popout)
+    header.set(
+        buttons=(
+            ("popout", "popout", _open_popout, "Pop out window"),
+            ("settings", "sliders", _open_settings, "Settings"),
+        )
+    )
+    header.pack(fill="x", padx=2, pady=(3, 0))
+
     log_frame = tk.Frame(_main_frame)
     log_frame.pack(fill="x", expand=False, padx=2, pady=2)
 
@@ -3925,7 +3832,7 @@ def plugin_app(parent: tk.Frame) -> tk.Frame:
         log_frame,
         wrap="word",
         state="disabled",
-        height=MAIN_TEXT_MAX_LINES,
+        height=_main_lines(),
         width=34,
         relief="flat",
         borderwidth=0,
@@ -4013,55 +3920,62 @@ def plugin_prefs(parent: nb.Notebook, cmdr: str, is_beta: bool) -> tk.Frame | No
     _ensure_filter_vars()
     frame = nb.Frame(parent)
 
-    nb.Label(frame, text=PLUGIN_DISPLAY_NAME).grid(
-        row=0, column=0, columnspan=4, sticky="w"
-    )
-    nb.Label(
-        frame,
-        text="Records sent and received in-game chat and can show on-screen notifications.",
-        wraplength=440,
-        justify="left",
-    ).grid(row=1, column=0, columnspan=4, sticky="w", pady=(0, 8))
+    bold = tkfont.nametofont("TkDefaultFont").copy()
+    bold.configure(weight="bold")
+    frame._salty_bold = bold  # Tk drops a font nothing refers to
 
-    row = 2
+    def _heading(text: str, at: int) -> int:
+        nb.Label(frame, text=text, font=bold).grid(
+            row=at, column=0, columnspan=4, sticky="w", padx=8, pady=(10, 3)
+        )
+        return at + 1
 
-    nb.Label(frame, text="Show messages in:").grid(
-        row=row, column=0, columnspan=4, sticky="w", pady=(0, 2)
-    )
-    row += 1
+    row = _heading("Show messages in", 0)
     for index, channel in enumerate(CHANNELS):
         nb.Checkbutton(
             frame,
             text=CHANNEL_LABELS[channel],
             variable=_filter_vars[channel],
             command=_on_filter_change,
-        ).grid(row=row + index // 3, column=index % 3, sticky="w")
+        ).grid(row=row + index // 3, column=index % 3, sticky="w", padx=(20, 0))
     row += (len(CHANNELS) + 2) // 3
+
+    row = _heading("Chat box in the main window", row)
+    nb.Label(frame, text=f"Grows to this many lines ({MAIN_LINES_MIN} to {MAIN_LINES_MAX}):").grid(
+        row=row, column=0, columnspan=2, sticky="w", padx=(20, 8)
+    )
+    lines_var = tk.StringVar(value=str(_main_lines()))
+    _prefs_vars["main_lines"] = lines_var
+    nb.EntryMenu(frame, textvariable=lines_var, width=6).grid(row=row, column=2, sticky="w")
+    row += 1
 
     nb.Checkbutton(
         frame,
         text="Show timestamps",
         variable=_timestamp_var,
         command=_on_timestamps_change,
-    ).grid(row=row, column=0, columnspan=4, sticky="w", pady=(4, 2))
+    ).grid(row=row, column=0, columnspan=4, sticky="w", padx=(20, 0), pady=(4, 2))
     row += 1
 
     nb.Checkbutton(
         frame,
-        text="Show message origin (e.g. [Local], [System], \u2026)",
+        text="Show which channel a message is from",
         variable=_origin_var,
         command=_on_origins_change,
-    ).grid(row=row, column=0, columnspan=4, sticky="w", pady=(0, 2))
+    ).grid(row=row, column=0, columnspan=4, sticky="w", padx=(20, 0), pady=(0, 2))
     row += 1
 
+    row = _heading("Chat log", row)
     chat_logging_var = tk.BooleanVar(value=_chat_logging_enabled())
     _prefs_vars["chat_logging"] = chat_logging_var
     nb.Checkbutton(
         frame,
-        text="Chat logging (keep the chat history in a log file)",
+        text="Keep the chat history in a log file",
         variable=chat_logging_var,
-    ).grid(row=row, column=0, columnspan=4, sticky="w", pady=(0, 8))
+    ).grid(row=row, column=0, columnspan=4, sticky="w", padx=(20, 0))
     row += 1
+
+    row = _heading("On-screen notifications", row)
 
     overlay_var = tk.BooleanVar(
         value=_cfg_bool(f"{CONFIG_PREFIX}_overlay", DEFAULT_OVERLAY_ENABLED)
@@ -4071,11 +3985,11 @@ def plugin_prefs(parent: nb.Notebook, cmdr: str, is_beta: bool) -> tk.Frame | No
         frame,
         text="Show incoming messages on screen (requires Modern Overlay)",
         variable=overlay_var,
-    ).grid(row=row, column=0, columnspan=4, sticky="w", pady=(0, 8))
+    ).grid(row=row, column=0, columnspan=4, sticky="w", padx=(20, 0), pady=(0, 4))
     row += 1
 
     nb.Label(frame, text="Notify me on messages in:").grid(
-        row=row, column=0, columnspan=4, sticky="w", pady=(0, 2)
+        row=row, column=0, columnspan=4, sticky="w", padx=(20, 0), pady=(0, 2)
     )
     row += 1
 
@@ -4085,7 +3999,7 @@ def plugin_prefs(parent: nb.Notebook, cmdr: str, is_beta: bool) -> tk.Frame | No
         )
         _prefs_vars[f"notify_{channel}"] = var
         nb.Checkbutton(frame, text=CHANNEL_LABELS[channel], variable=var).grid(
-            row=row + index // 3, column=index % 3, sticky="w"
+            row=row + index // 3, column=index % 3, sticky="w", padx=(20, 0)
         )
     row += (len(CHANNELS) + 2) // 3
 
@@ -4094,7 +4008,7 @@ def plugin_prefs(parent: nb.Notebook, cmdr: str, is_beta: bool) -> tk.Frame | No
     cfg_x, cfg_y = _overlay_pos_from_cfg()
 
     nb.Label(frame, text="Overlay position X:").grid(
-        row=base_row, column=0, sticky="w", pady=(8, 0)
+        row=base_row, column=0, sticky="w", padx=(20, 0), pady=(8, 0)
     )
     x_var = tk.StringVar(value=str(cfg_x))
     _prefs_vars["overlay_x"] = x_var
@@ -4110,7 +4024,7 @@ def plugin_prefs(parent: nb.Notebook, cmdr: str, is_beta: bool) -> tk.Frame | No
     )
 
     nb.Label(frame, text="Display duration (s):").grid(
-        row=base_row + 1, column=0, sticky="w"
+        row=base_row + 1, column=0, sticky="w", padx=(20, 0)
     )
     ttl_var = tk.StringVar(
         value=str(_cfg_int(f"{CONFIG_PREFIX}_overlay_ttl", DEFAULT_OVERLAY_TTL))
@@ -4158,6 +4072,9 @@ def prefs_changed(cmdr: str, is_beta: bool) -> None:
         chat_var = _prefs_vars.get("chat_logging")
         if chat_var is not None:
             _set_chat_logging(bool(chat_var.get()))
+        lines_var = _prefs_vars.get("main_lines")
+        if lines_var is not None:
+            _set_main_lines(lines_var.get())
         for channel in CHANNELS:
             var = _prefs_vars.get(f"notify_{channel}")
             if var is not None:

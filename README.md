@@ -31,8 +31,17 @@ On-screen notifications need the **Modern Overlay** plugin. Without it, the chat
 - Hide from mouse (Windows): click-through while on foot, with Auto / Hidden / Shown
 - Modern Overlay notifications, per channel, with the same channel colours
 - Chat logging (on by default) and Pause Chat in the pop-out
+- Choose how many lines the chat box in the EDMC window may grow to, from 2 to 30
 
 ## Changelog
+
+### 1.3.0
+
+- **New look** for the EDMC window, the pop-out and the settings window. It follows your EDMC theme
+- **New setting: how many lines the chat box grows to**, from 2 to 30 (default 4). It is in Salty's settings window and in **File > Settings > Salty**
+- Buttons in the EDMC window for the pop-out and the settings
+- Easier to read: names are bold in their channel's colour, the time is small, and long messages are indented
+- No more empty line under the newest message, and the box shrinks to one line while the pop-out is open
 
 ### 1.2.6
 
@@ -52,9 +61,10 @@ Older notes are on the [Releases](https://github.com/Duceowen/Salty/releases) pa
   full indicator, including when the log is sitting on the newest line. Scroll
   to the top and, when there is more history, the box says *"Click the box to
   expand for more history."* Clicking it opens the pop-out. The box is only as
-  tall as the lines it is showing (up to four), so an almost empty log does not
-  leave a blank lower gap; it grows as messages arrive and scrolls past four.
-  The widget itself is a launcher rather than a button strip:
+  tall as the lines it is showing, so an almost empty log does not leave a blank
+  lower gap. It grows as messages arrive, up to the number of lines you choose in
+  Settings (four by default), and scrolls past that. The two buttons beside the
+  title open the pop-out and the settings, and the chat box itself is a launcher:
 
   | Action | Result |
   |--------|--------|
@@ -108,9 +118,11 @@ shown. Turn it off from the **Settings** window or the Salty tab in
   immediately and saved). The same toggles appear in the pop-out window and in the
   themed settings window. **Hide Boxes**, in the themed settings window, hides
   that pop-out row. Click it again (**Show Boxes**) to bring the row back.
-- **Show timestamps** – prefix each line with the message time (`HH:MM:SS`).
-- **Show message origin** – show/hide the channel label (e.g. `[Local]`, `[System]`).
-  With it off, lines read `[time] Sender: message`.
+- **Grows to this many lines** – how tall the chat box in the EDMC window may get,
+  from 2 to 30 lines. Four by default.
+- **Show timestamps** – start each message with its time (`HH:MM:SS`).
+- **Show which channel a message is from** – show/hide the channel label (e.g. LOCAL,
+  SYSTEM). With it off, lines read `time Sender: message`.
 - **Chat logging** – append every message to `SaltyChat.log` in EDMC's logs folder
   and reload it on startup. On by default.
 - **Show incoming messages on screen** – master switch for Modern Overlay notifications.
@@ -292,8 +304,8 @@ shown. Turn it off from the **Settings** window or the Salty tab in
 
 ## Development
 
-The plugin is a single `load.py` at the repository root, so it can be installed by
-dropping it into `plugins/Salty/` (see [Install](#install)).
+The plugin is `load.py` plus a few small modules beside it (`salty_look.py` draws the
+header, buttons and ticks), so it can be installed by dropping the files into `plugins/Salty/` (see [Install](#install)).
 
 ### EDMC plugin API
 
