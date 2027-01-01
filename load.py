@@ -44,7 +44,7 @@ try:
 except Exception:  # pragma: no cover - theme is optional
     theme = None
 
-__version__ = "1.3.1"
+__version__ = "1.3.2"
 
 PLUGIN_DISPLAY_NAME = "Salty"
 PLUGIN_INTERNAL_NAME = "Salty"
@@ -914,22 +914,157 @@ def _cancel_afters() -> None:
             pass
 
 
-def _adopt_toplevel(window: tk.Toplevel) -> None:
+def _toplevel_of(widget: tk.Misc | None) -> tk.Misc | None:
+    if widget is None:
+        return None
+    try:
+        if widget.winfo_exists():
+            return widget.winfo_toplevel()
+    except Exception:
+        return None
+    return None
+
+
+def _window_is_topmost(window: tk.Misc | None) -> bool:
+    if not _window_alive(window):
+        return False
+    try:
+        return bool(int(window.wm_attributes("-topmost")))
+    except Exception:
+        return False
+
+
+def _app_root(widget: tk.Misc | None) -> tk.Misc | None:
+    for candidate in (widget, _host_root(), getattr(tk, "_default_root", None)):
+        if candidate is None:
+            continue
+        try:
+            root = candidate._root()
+        except Exception:
+            root = None
+        if root is not None:
+            return root
+    return _host_root()
+
+
+def _iter_app_toplevels(widget: tk.Misc | None) -> list[tk.Misc]:
+    root = _app_root(widget)
+    found: list[tk.Misc] = []
+    if root is None:
+        return found
+    stack: list[tk.Misc] = [root]
+    seen: set[int] = set()
+    while stack:
+        current = stack.pop()
+        ident = id(current)
+        if ident in seen:
+            continue
+        seen.add(ident)
+        try:
+            if current is root or isinstance(current, tk.Toplevel):
+                found.append(current)
+            stack.extend(current.winfo_children())
+        except Exception:
+            continue
+    return found
+
+
+def _app_has_topmost(widget: tk.Misc | None) -> bool:
+    """True when EDMC or any plugin window is currently always-on-top."""
+    for window in _iter_app_toplevels(widget):
+        try:
+            if window.winfo_viewable() and _window_is_topmost(window):
+                return True
+        except Exception:
+            continue
+    return False
+
+
+def _dialog_needs_topmost(owner: tk.Misc | None, dialog: tk.Misc | None = None) -> bool:
+    """True when a dialog must sit in the always-on-top band to stay visible."""
+    if _stay_on_top_enabled() and owner in (_popout, _settings_win):
+        return True
+    if _window_is_topmost(owner):
+        return True
+    return _app_has_topmost(dialog or owner)
+
+
+def _raise_dialog(dialog: tk.Toplevel, launcher: tk.Misc | None) -> None:
+    """Put a dialog in front of the window that opened it.
+
+    The dialog is owned by that launcher, lifted, and kept in the same
+    always-on-top band when the launcher or another plugin window is
+    already topmost. It does not stay topmost after it closes.
+    """
+    owner = _toplevel_of(launcher) or _host_root()
+    if owner is not None:
+        try:
+            dialog.transient(owner)
+        except Exception:
+            pass
+    inherit_topmost = _dialog_needs_topmost(owner, dialog)
+    if inherit_topmost:
+        try:
+            dialog.wm_attributes("-topmost", True)
+        except Exception:
+            pass
+    try:
+        dialog.deiconify()
+        dialog.lift()
+    except Exception:
+        pass
+
+    def _keep_in_front(_event: tk.Event | None = None) -> None:
+        if not _window_alive(dialog):
+            return
+        try:
+            if inherit_topmost or _dialog_needs_topmost(owner, dialog):
+                dialog.wm_attributes("-topmost", True)
+            dialog.lift()
+        except Exception:
+            pass
+
+    owner_bind = None
+    try:
+        dialog.bind("<Map>", _keep_in_front, add="+")
+        dialog.bind("<FocusIn>", _keep_in_front, add="+")
+        if owner is not None:
+            owner_bind = owner.bind("<FocusIn>", _keep_in_front, add="+")
+    except Exception:
+        owner_bind = None
+
+    def _drop_owner_bind(event: tk.Event) -> None:
+        if event.widget is not dialog or owner is None or not owner_bind:
+            return
+        try:
+            owner.unbind("<FocusIn>", owner_bind)
+        except Exception:
+            pass
+
+    try:
+        dialog.bind("<Destroy>", _drop_owner_bind, add="+")
+    except Exception:
+        pass
+    _keep_in_front()
+
+
+def _adopt_toplevel(window: tk.Toplevel, owner: tk.Misc | None = None) -> None:
     """Keep a Salty window from becoming the process main window.
 
     An unowned top-level window is what ``CloseMainWindow`` and a
     session-end script treat as EDMC. Owning every Salty window to the
-    EDMC root leaves that root as the window a graceful close is sent to,
+    EDMC root, or to another Salty window that is itself owned by that
+    root, leaves the root as the window a graceful close is sent to,
     while the title-bar X on the pop-out still only closes the pop-out.
     The window stays out of the taskbar's "main window" slot and is not
     given the keyboard focus.
     """
     if window not in _tracked_toplevels:
         _tracked_toplevels.append(window)
-    root = _host_root()
-    if root is not None:
+    target = _toplevel_of(owner) or _host_root()
+    if target is not None:
         try:
-            window.transient(root)
+            window.transient(target)
         except Exception:
             pass
     try:
@@ -2013,7 +2148,7 @@ def _themed_confirm(parent: tk.Misc, message: str) -> bool:
         _choose(False)
 
     _modal_closers.append(_choose_false)
-    _adopt_toplevel(dlg)
+    _adopt_toplevel(dlg, parent)
 
     btns = tk.Frame(dlg, background=bg)
     btns.pack(fill="x", padx=12, pady=(0, 12))
@@ -2054,6 +2189,7 @@ def _themed_confirm(parent: tk.Misc, message: str) -> bool:
         pass
 
     _theme_titlebar(dlg)
+    _raise_dialog(dlg, parent)
 
     try:
         dlg.focus_set()
@@ -3382,6 +3518,17 @@ def _open_settings() -> None:
         if button is None:
             return
         try:
+            before = {str(window) for window in _iter_app_toplevels(dlg)}
+
+            def _raise_colour_dialog() -> None:
+                for window in _iter_app_toplevels(dlg):
+                    if str(window) in before:
+                        continue
+                    if isinstance(window, tk.Toplevel):
+                        _raise_dialog(window, dlg)
+
+            dlg.after(30, _raise_colour_dialog)
+            dlg.after(120, _raise_colour_dialog)
             chosen = colorchooser.askcolor(
                 color=_channel_color(channel),
                 title=f"{CHANNEL_LABELS[channel]} color",
@@ -3562,6 +3709,12 @@ def _open_settings() -> None:
         pass
 
     _present(dlg, previous_focus)
+    if _dialog_needs_topmost(_toplevel_of(parent), dlg) or _window_is_topmost(parent):
+        try:
+            dlg.wm_attributes("-topmost", True)
+            dlg.lift()
+        except Exception:
+            pass
     _after(dlg, 0, lambda: _restore_focus(previous_focus, dlg))
 
 
