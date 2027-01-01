@@ -48,7 +48,7 @@ sys.modules["theme"] = theme_mod
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
 
-from status_flags import GUI_FOCUS_FSS, GUI_FOCUS_SAA, is_scanner_focus  # noqa: E402
+from salty_status import GUI_FOCUS_FSS, GUI_FOCUS_SAA, is_scanner_focus  # noqa: E402
 
 spec = importlib.util.spec_from_file_location("salty_scanner_hide", REPO_ROOT / "load.py")
 salty = importlib.util.module_from_spec(spec)

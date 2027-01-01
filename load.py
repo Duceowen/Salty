@@ -34,9 +34,10 @@ from typing import Any
 
 import myNotebook as nb
 from config import appname, config
-from status_flags import is_scanner_focus, on_foot_from_status
 
+# EDMC keeps every plugin's modules in one shared list, so these names must not exist in any other plugin.
 import salty_look as look
+from salty_status import is_scanner_focus, on_foot_from_status
 
 try:
     from theme import theme
