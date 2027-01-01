@@ -68,6 +68,10 @@ On-screen message position (X, Y) is on Modern Overlay's 1280 x 960 canvas, not 
 
 ## What's new
 
+### 1.3.2
+
+- Confirmation boxes and the colour picker now open in front of Salty's settings, the pop-out, and always-on-top windows
+
 ### 1.3.1
 
 - Fixed Salty not loading next to an older Beep Beep ("cannot import name 'is_scanner_focus'")

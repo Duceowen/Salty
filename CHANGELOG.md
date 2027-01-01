@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.2
+
+- Confirmation dialogs and the colour picker stay in front of the window that opened them, including Salty's settings window, the pop-out, and always-on-top windows from Salty or another plugin.
+
 ## 1.3.1
 
 - Fixed Salty not loading next to an older Beep Beep ("cannot import name 'is_scanner_focus'")
