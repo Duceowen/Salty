@@ -68,6 +68,10 @@ On-screen message position (X, Y) is on Modern Overlay's 1280 x 960 canvas, not 
 
 ## What's new
 
+### 1.3.1
+
+- Fixed Salty not loading next to an older Beep Beep ("cannot import name 'is_scanner_focus'")
+
 ### 1.3.0
 
 - **New look** for the EDMC window, the pop-out and the settings window. It follows your EDMC theme

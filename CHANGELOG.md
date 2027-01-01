@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.3.1
 
 - Fixed Salty not loading next to an older Beep Beep ("cannot import name 'is_scanner_focus'")
 
