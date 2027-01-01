@@ -44,7 +44,7 @@ try:
 except Exception:  # pragma: no cover - theme is optional
     theme = None
 
-__version__ = "1.4.0"
+__version__ = "1.4.1"
 
 PLUGIN_DISPLAY_NAME = "Salty"
 PLUGIN_INTERNAL_NAME = "Salty"
@@ -221,6 +221,7 @@ _messages: list[dict[str, Any]] = []
 
 _main_frame: tk.Frame | None = None
 _main_text: tk.Text | None = None
+_main_header: Any = None
 # True while the one-time startup hint overlay is on screen, so the chat box
 # keeps its height until the hint is gone.
 _startup_hint_up = False
@@ -3009,8 +3010,22 @@ def _hide_active() -> bool:
     return _current_on_foot()
 
 
+def _refresh_hide_header() -> None:
+    """Show the current Hide from mouse mode on the main EDMC row."""
+    header = _main_header
+    if header is None:
+        return
+    try:
+        if not header.winfo_exists():
+            return
+        header.set(sub=_hide_menu_label(), sub_action=_cycle_hide_manual)
+    except Exception:
+        logger.debug("Could not refresh the Hide from mouse row", exc_info=True)
+
+
 def _refresh_clickthrough() -> None:
     """Apply the effective click-through state to the pop-out window."""
+    _refresh_hide_header()
     active = _hide_active()
     if _popout is None:
         return
@@ -3045,7 +3060,7 @@ def _hide_menu_label() -> str:
 
 
 def _cycle_hide_manual() -> None:
-    """Right-click menu control: auto -> hidden -> shown -> auto."""
+    """Main-row and right-click control: auto -> hidden -> shown -> auto."""
     global _hide_manual
     try:
         idx = _HIDE_MODES.index(_hide_manual)
@@ -3960,14 +3975,17 @@ def _open_popout() -> None:
 
 def plugin_app(parent: tk.Frame) -> tk.Frame:
     """Build the Salty widget for the EDMC main window."""
-    global _main_frame, _main_text
+    global _main_frame, _main_text, _main_header
 
     _main_frame = tk.Frame(parent)
 
     _ensure_filter_vars()
 
     header = look.Header(_main_frame, PLUGIN_DISPLAY_NAME, "chat", slim=True, on_title=_open_popout)
+    _main_header = header
     header.set(
+        sub=_hide_menu_label(),
+        sub_action=_cycle_hide_manual,
         buttons=(
             ("popout", "popout", _open_popout, "Pop out window"),
             ("settings", "sliders", _open_settings, "Settings"),

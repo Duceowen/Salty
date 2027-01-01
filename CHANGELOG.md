@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.1
+
+- The main EDMC row shows **Hide from mouse: Detect / Hidden / Off**. Clicking it cycles the same modes as the pop-out right-click menu. The choice lasts for the session; the on-foot Detect rule stays in Settings and EDMC's config.
+
 ## 1.4.0
 
 - Built-in updater: on startup Salty checks GitHub for a newer release, shows the notes, and installs only if you confirm. The check runs off the UI thread. A failed check is silent. Chat logs and other user files are kept, and a failed install rolls back.

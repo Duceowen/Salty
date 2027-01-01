@@ -444,6 +444,20 @@ monitor_mod.monitor = fake_monitor
 sys.modules["monitor"] = monitor_mod
 
 assert salty._hide_menu_label() == "Hide from mouse: Detect"
+assert salty._main_header is not None
+assert salty._main_header.shown()[1] == "Hide from mouse: Detect"
+assert salty._main_header.shown()[2] is True
+salty._main_header.redraw()
+salty._main_header.press("sub")
+assert salty._hide_menu_label() == "Hide from mouse: Hidden"
+assert salty._main_header.shown()[1] == "Hide from mouse: Hidden"
+salty._main_header.press("sub")
+assert salty._hide_menu_label() == "Hide from mouse: Off"
+assert salty._main_header.shown()[1] == "Hide from mouse: Off"
+salty._main_header.press("sub")
+assert salty._hide_menu_label() == "Hide from mouse: Detect"
+assert salty._main_header.shown()[1] == "Hide from mouse: Detect"
+print("main row Hide from mouse cycles Detect/Hidden/Off OK")
 config_mod.config.set("salty_hide_from_mouse_on_foot", True)
 salty._set_on_foot(True)
 root.update()
