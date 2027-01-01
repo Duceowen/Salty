@@ -388,6 +388,136 @@ def _widget_alive(widget: tk.Misc | None) -> bool:
         return False
 
 
+def _app_root(widget: tk.Misc | None) -> tk.Misc | None:
+    for candidate in (widget, getattr(tk, "_default_root", None)):
+        if candidate is None:
+            continue
+        try:
+            root = candidate._root()
+        except Exception:
+            root = None
+        if root is not None:
+            return root
+    return None
+
+
+def _window_is_topmost(window: tk.Misc | None) -> bool:
+    if not _widget_alive(window):
+        return False
+    try:
+        return bool(int(window.wm_attributes("-topmost")))
+    except Exception:
+        return False
+
+
+def _iter_app_toplevels(widget: tk.Misc | None) -> list[tk.Misc]:
+    root = _app_root(widget)
+    found: list[tk.Misc] = []
+    if root is None:
+        return found
+    stack: list[tk.Misc] = [root]
+    seen: set[int] = set()
+    while stack:
+        current = stack.pop()
+        ident = id(current)
+        if ident in seen:
+            continue
+        seen.add(ident)
+        try:
+            if current is root or isinstance(current, tk.Toplevel):
+                found.append(current)
+            stack.extend(current.winfo_children())
+        except Exception:
+            continue
+    return found
+
+
+def _app_has_topmost(widget: tk.Misc | None) -> bool:
+    for window in _iter_app_toplevels(widget):
+        try:
+            if window.winfo_viewable() and _window_is_topmost(window):
+                return True
+        except Exception:
+            continue
+    return False
+
+
+def _prompt_owner(parent: tk.Misc) -> tk.Misc:
+    """Pick the window the update prompt should sit in front of."""
+    root = _app_root(parent) or parent.winfo_toplevel()
+    try:
+        focused = root.focus_get()
+    except Exception:
+        focused = None
+    if focused is not None:
+        try:
+            top = focused.winfo_toplevel()
+            if top.winfo_viewable():
+                return top
+        except Exception:
+            pass
+    topmost: tk.Misc | None = None
+    for window in _iter_app_toplevels(parent):
+        try:
+            if window.winfo_viewable() and _window_is_topmost(window):
+                topmost = window
+        except Exception:
+            continue
+    return topmost or root
+
+
+def _raise_prompt(dialog: tk.Toplevel, parent: tk.Misc) -> None:
+    """Keep an updater window in front of EDMC, Salty, and always-on-top windows."""
+    owner = _prompt_owner(parent)
+    try:
+        dialog.transient(owner)
+    except Exception:
+        pass
+    inherit_topmost = _window_is_topmost(owner) or _app_has_topmost(parent)
+    if inherit_topmost:
+        try:
+            dialog.wm_attributes("-topmost", True)
+        except Exception:
+            pass
+    try:
+        dialog.deiconify()
+        dialog.lift()
+    except Exception:
+        pass
+
+    def _keep_in_front(_event: tk.Event | None = None) -> None:
+        if not _widget_alive(dialog):
+            return
+        try:
+            if inherit_topmost or _window_is_topmost(owner) or _app_has_topmost(parent):
+                dialog.wm_attributes("-topmost", True)
+            dialog.lift()
+        except Exception:
+            pass
+
+    owner_bind = None
+    try:
+        dialog.bind("<Map>", _keep_in_front, add="+")
+        dialog.bind("<FocusIn>", _keep_in_front, add="+")
+        owner_bind = owner.bind("<FocusIn>", _keep_in_front, add="+")
+    except Exception:
+        owner_bind = None
+
+    def _drop_owner_bind(event: tk.Event) -> None:
+        if event.widget is not dialog or not owner_bind:
+            return
+        try:
+            owner.unbind("<FocusIn>", owner_bind)
+        except Exception:
+            pass
+
+    try:
+        dialog.bind("<Destroy>", _drop_owner_bind, add="+")
+    except Exception:
+        pass
+    _keep_in_front()
+
+
 def _run_on_ui(widget: tk.Misc, callback: Callable[[], None]) -> None:
     try:
         widget.after(0, callback)
@@ -405,7 +535,6 @@ def _ask_install(parent: tk.Misc, update: Update) -> bool:
 
     dialog.title("Salty")
     dialog.resizable(True, True)
-    dialog.transient(parent.winfo_toplevel())
 
     header = tk.Label(
         dialog,
@@ -448,6 +577,7 @@ def _ask_install(parent: tk.Misc, update: Update) -> bool:
 
     try:
         dialog.update_idletasks()
+        _raise_prompt(dialog, parent)
         dialog.wait_window()
     except Exception:
         return False
@@ -461,15 +591,12 @@ def _show_message(parent: tk.Misc, message: str) -> None:
         return
     dialog.title("Salty")
     dialog.resizable(False, False)
-    try:
-        dialog.transient(parent.winfo_toplevel())
-    except Exception:
-        pass
     tk.Label(dialog, text=message, padx=24, pady=16, justify="left").pack()
     done = tk.Button(dialog, text="OK", width=10, command=dialog.destroy)
     done.pack(pady=(0, 12))
     dialog.protocol("WM_DELETE_WINDOW", dialog.destroy)
     try:
+        _raise_prompt(dialog, parent)
         dialog.wait_window()
     except Exception:
         pass
@@ -486,7 +613,6 @@ def _offer(parent: tk.Misc, update: Update) -> None:
         waiting = tk.Toplevel(parent.winfo_toplevel())
         waiting.title("Salty")
         waiting.resizable(False, False)
-        waiting.transient(parent.winfo_toplevel())
         tk.Label(
             waiting,
             text="Downloading and installing update, please wait…",
@@ -494,6 +620,7 @@ def _offer(parent: tk.Misc, update: Update) -> None:
             pady=16,
         ).pack()
         waiting.update_idletasks()
+        _raise_prompt(waiting, parent)
     except Exception:
         waiting = None
 

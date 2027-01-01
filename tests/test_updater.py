@@ -336,6 +336,63 @@ def test_check_for_update_is_background_and_silent() -> None:
     print("background silent check OK")
 
 
+def test_prompt_stays_in_front_of_topmost_window() -> None:
+    updater.reset_check_for_tests()
+    root = tk.Tk()
+    root.geometry("640x400+40+40")
+    root.title("E:D Market Connector")
+    frame = tk.Frame(root)
+    frame.pack()
+    popout = tk.Toplevel(root)
+    popout.title("Salty")
+    popout.geometry("320x200+80+80")
+    popout.wm_attributes("-topmost", True)
+    popout.lift()
+    root.update()
+
+    class FakeUpdate:
+        version = "9.9.9"
+        notes = "notes"
+        download_url = "https://example.invalid/Salty.zip"
+        plugin_dir = str(REPO_ROOT)
+
+        def install(self):
+            raise AssertionError("prompt test should not install")
+
+    seen = {}
+
+    def _inspect() -> None:
+        dialog = None
+        for window in root.winfo_children():
+            if isinstance(window, tk.Toplevel) and window is not popout and window.winfo_exists():
+                dialog = window
+                break
+        try:
+            assert dialog is not None, "updater prompt did not open"
+            root.update()
+            seen["transient"] = str(dialog.wm_transient())
+            seen["owner_topmost"] = updater._window_is_topmost(popout)
+            seen["needs_topmost"] = updater._app_has_topmost(root)
+            dialog.destroy()
+        except Exception as exc:
+            seen["error"] = exc
+            try:
+                if dialog is not None:
+                    dialog.destroy()
+            except Exception:
+                pass
+
+    root.after(200, _inspect)
+    updater._ask_install(frame, FakeUpdate())
+    if seen.get("error"):
+        raise seen["error"]
+    assert seen.get("needs_topmost") is True
+    assert seen.get("transient") in {str(popout), str(root)}
+    root.destroy()
+    updater.reset_check_for_tests()
+    print("updater prompt stays in front OK")
+
+
 def test_decline_does_not_install() -> None:
     updater.reset_check_for_tests()
     root = tk.Tk()
@@ -399,6 +456,7 @@ def main() -> None:
     test_rejects_path_traversal()
     test_root_level_zip()
     test_check_for_update_is_background_and_silent()
+    test_prompt_stays_in_front_of_topmost_window()
     test_decline_does_not_install()
     test_live_latest_release_if_online()
     print("ALL UPDATER CHECKS PASS")
