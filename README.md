@@ -30,6 +30,7 @@ Want everything at once? Get the **[EDMC Megapack](https://github.com/Duceowen/E
 ## Using it
 
 - **Click the chat** to open the pop-out. The sliders button opens the settings.
+- **Hide from mouse** on the Salty row cycles Detect, Hidden and Off. It lets clicks pass through the pop-out on Windows.
 - **Want more lines in the EDMC window?** Settings > **Grows to this many lines**, from 2 to 30.
 - **Right-click the pop-out** to stop it catching the mouse.
 - **Clear** only empties the window. **Clear Chat logs** in the settings deletes the saved file.
@@ -69,6 +70,10 @@ On-screen message position (X, Y) is on Modern Overlay's 1280 x 960 canvas, not 
 </details>
 
 ## What's new
+
+### 1.4.1
+
+- The Salty row in the EDMC window has a **Hide from mouse** control, like Beep Beep. Click it to cycle Detect, Hidden and Off
 
 ### 1.4.0
 
