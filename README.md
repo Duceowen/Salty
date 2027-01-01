@@ -15,6 +15,8 @@ Your Elite Dangerous chat, inside EDMC or in its own window. A plugin for [EDMC]
 3. Drag the `salty` folder from the zip into it. Updating? Do the same and let it replace the files.
 4. Restart EDMC.
 
+After that, Salty checks [Duceowen/Salty](https://github.com/Duceowen/Salty/releases/latest) when EDMC starts and offers a newer release. It asks before installing, and declining leaves the current files as they are. Your chat log and settings are kept.
+
 Want everything at once? Get the **[EDMC Megapack](https://github.com/Duceowen/EDMC-Megapack)**: this plugin and four more in one download.
 
 ## What you get
@@ -67,6 +69,11 @@ On-screen message position (X, Y) is on Modern Overlay's 1280 x 960 canvas, not 
 </details>
 
 ## What's new
+
+### 1.4.0
+
+- Salty can offer a newer release when EDMC starts, and install it after you confirm
+- Confirmation boxes and the colour picker now open in front of Salty's settings, the pop-out, and always-on-top windows
 
 ### 1.3.2
 

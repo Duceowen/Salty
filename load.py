@@ -44,7 +44,7 @@ try:
 except Exception:  # pragma: no cover - theme is optional
     theme = None
 
-__version__ = "1.3.2"
+__version__ = "1.4.0"
 
 PLUGIN_DISPLAY_NAME = "Salty"
 PLUGIN_INTERNAL_NAME = "Salty"
@@ -4060,6 +4060,13 @@ def plugin_app(parent: tk.Frame) -> tk.Frame:
     _snapshot_chat_log()
     _flush_startup_history()
     _fit_main_text_height()
+
+    try:
+        from salty_updater import check_for_update
+
+        check_for_update(_main_frame, __version__)
+    except Exception:
+        logger.debug("Salty update check could not start", exc_info=True)
 
     return _main_frame
 

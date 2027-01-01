@@ -22,8 +22,8 @@ jobs:
         with:
           python-version: "3.13"
 
-      - name: Byte-compile load.py
-        run: python -m py_compile load.py
+      - name: Byte-compile plugin modules
+        run: python -m py_compile load.py salty_look.py salty_status.py salty_updater.py
 
       - name: Check __version__ is strict SemVer
         run: |
@@ -70,3 +70,4 @@ jobs:
           xvfb-run -a /usr/bin/python3 tests/test_shutdown.py
           xvfb-run -a /usr/bin/python3 tests/test_scanner_hide.py
           xvfb-run -a /usr/bin/python3 tests/test_window_stacking.py
+          xvfb-run -a /usr/bin/python3 tests/test_updater.py
