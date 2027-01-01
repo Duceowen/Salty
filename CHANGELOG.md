@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4.0
+
+- Built-in updater: on startup Salty checks GitHub for a newer release, shows the notes, and installs only if you confirm. The check runs off the UI thread. A failed check is silent. Chat logs and other user files are kept, and a failed install rolls back.
+- Confirmation dialogs and the colour picker stay in front of the window that opened them, including Salty's settings window, the pop-out, and always-on-top windows from Salty or another plugin.
+
 ## 1.3.2
 
 - Confirmation dialogs and the colour picker stay in front of the window that opened them, including Salty's settings window, the pop-out, and always-on-top windows from Salty or another plugin.
